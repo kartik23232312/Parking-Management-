@@ -1,0 +1,27 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local databases and backups
+*.db
+*.sqlite3
+*.db-journal
+*.db-wal
+backups/
+
+# Logs and exports
+logs/
+exports/
+
+# Environments and OS files
+.env
+venv/
+env/
+.venv/
+.DS_Store
+Thumbs.db
