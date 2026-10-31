@@ -181,3 +181,4 @@ class CapacityService:
             "slots_removed": num_to_remove,
             "removed_slot_ids": removed_ids
         }
+

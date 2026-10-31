@@ -180,3 +180,4 @@ class PricingService:
         query += " ORDER BY h.changed_at DESC LIMIT 100;"
         cur.execute(query, tuple(params))
         return [dict(r) for r in cur.fetchall()]
+

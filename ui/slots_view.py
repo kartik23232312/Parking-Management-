@@ -341,3 +341,4 @@ class SlotsView(ctk.CTkFrame):
             height=40, width=340, fg_color="#10B981", hover_color="#059669",
             command=apply_capacity
         ).pack(pady=(0, 20))
+
