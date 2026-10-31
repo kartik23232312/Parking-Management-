@@ -65,3 +65,4 @@ def format_currency(amount: float or Decimal or int) -> str:
         return f"{CURRENCY_SYMBOL}{float(amount):,.2f}"
     except (ValueError, TypeError):
         return f"{CURRENCY_SYMBOL}0.00"
+

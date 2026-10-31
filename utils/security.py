@@ -47,3 +47,4 @@ def verify_password(plain_password: str, stored_hash: str, salt: str) -> bool:
 
     computed_hash = hash_password(plain_password, salt)
     return hmac.compare_digest(computed_hash, stored_hash)
+

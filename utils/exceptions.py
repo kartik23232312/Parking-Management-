@@ -64,3 +64,4 @@ class DatabaseError(ParkSmartError):
     def __init__(self, message: str, original_error: Exception = None):
         super().__init__(message, code="ERR_DATABASE")
         self.original_error = original_error
+

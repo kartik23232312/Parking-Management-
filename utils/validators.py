@@ -141,3 +141,4 @@ def validate_slot_category(category: str) -> str:
         allowed = ", ".join(SLOT_CATEGORIES.keys())
         raise ValidationError(f"Invalid category '{category}'. Allowed: {allowed}", field="category")
     return formatted
+

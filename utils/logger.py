@@ -79,3 +79,4 @@ def log_error(module: str, func: str, msg: str, exc: Exception = None):
         _logger.error(f"[{module}.{func}] {clean_msg} | Exception: {type(exc).__name__}: {str(exc)}", exc_info=True)
     else:
         _logger.error(f"[{module}.{func}] {clean_msg}")
+
