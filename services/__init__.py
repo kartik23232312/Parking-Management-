@@ -6,6 +6,7 @@ from services.capacity_service import CapacityService
 from services.parking_service import ParkingService
 from services.employee_service import EmployeeService
 from services.bug_service import BugService
+from services.report_service import ReportService
 
 __all__ = [
     "AuthService",
@@ -14,5 +15,6 @@ __all__ = [
     "CapacityService",
     "ParkingService",
     "EmployeeService",
-    "BugService"
+    "BugService",
+    "ReportService"
 ]
