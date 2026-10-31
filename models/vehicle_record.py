@@ -32,3 +32,4 @@ class ParkingRecord:
     @property
     def is_currently_parked(self) -> bool:
         return self.is_active and self.exit_time is None
+

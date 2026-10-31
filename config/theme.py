@@ -96,3 +96,4 @@ FONTS = {
     "stat_number": ("Segoe UI", 28, "bold"),
     "receipt_mono": ("Consolas", 11)
 }
+

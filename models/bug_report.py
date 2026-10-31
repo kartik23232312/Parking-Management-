@@ -25,3 +25,4 @@ class BugReport:
     resolved_at: Optional[str] = None
     reporter_username: Optional[str] = None
     assignee_username: Optional[str] = None
+

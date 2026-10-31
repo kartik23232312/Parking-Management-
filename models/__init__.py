@@ -6,3 +6,4 @@ from models.vehicle_record import ParkingRecord
 from models.bug_report import BugReport
 
 __all__ = ["User", "Role", "ParkingSlot", "ParkingRecord", "BugReport"]
+

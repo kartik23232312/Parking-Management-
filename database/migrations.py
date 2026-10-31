@@ -34,3 +34,4 @@ def apply_migrations(conn: sqlite3.Connection):
             conn.rollback()
             log_error("database.migrations", "apply_migrations", f"Migration v{version} failed.", e)
             raise
+

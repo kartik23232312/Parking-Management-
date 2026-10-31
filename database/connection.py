@@ -71,3 +71,4 @@ def test_connection(db_path: str = None) -> bool:
     except Exception as e:
         log_error("database.connection", "test_connection", "Database test failed.", e)
         return False
+

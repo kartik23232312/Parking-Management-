@@ -560,3 +560,4 @@ class SettingsRepository:
                    updated_at = excluded.updated_at;""",
             (key, str(value), description, now_iso())
         )
+

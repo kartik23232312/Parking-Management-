@@ -34,3 +34,4 @@ class User:
     @property
     def is_attendant(self) -> bool:
         return self.role_name.lower() in ("attendant", "employee")
+

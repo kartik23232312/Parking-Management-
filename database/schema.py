@@ -240,3 +240,4 @@ def _seed_initial_data(cursor: sqlite3.Cursor):
                VALUES (?, ?, ?, ?, ?, ?, ?);""",
             slots_data
         )
+

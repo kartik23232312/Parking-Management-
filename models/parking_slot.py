@@ -32,3 +32,4 @@ class ParkingSlot:
     @property
     def is_maintenance(self) -> bool:
         return self.status == "Maintenance" or not self.is_enabled
+

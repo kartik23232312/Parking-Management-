@@ -75,3 +75,4 @@ ROLE_ATTENDANT = "Attendant"
 LOG_FILE_PATH = str(LOG_DIR / "parksmart.log")
 LOG_MAX_BYTES = 5 * 1024 * 1024  # 5 MB per file
 LOG_BACKUP_COUNT = 5             # Keep 5 rotating backups
+
