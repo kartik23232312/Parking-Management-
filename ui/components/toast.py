@@ -33,3 +33,4 @@ class Toast(ctk.CTkFrame):
 
         if duration_ms > 0:
             self.after(duration_ms, self.destroy)
+

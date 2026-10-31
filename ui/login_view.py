@@ -218,3 +218,4 @@ class LoginView(ctk.CTkFrame):
             self.setup_error_label.configure(text=str(e))
         except Exception as e:
             self.setup_error_label.configure(text=f"Setup failed: {str(e)}")
+

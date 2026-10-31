@@ -280,3 +280,4 @@ class MainWindow(ctk.CTk):
         self.auth_service.logout()
         self.destroy()
         self.on_logout_callback()
+

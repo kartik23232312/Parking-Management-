@@ -283,3 +283,4 @@ class AuthService:
         )
         conn.commit()
         log_info("auth_service", "set_user_active_status", f"User {target_user.username} {status_str}.")
+

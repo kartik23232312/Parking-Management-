@@ -70,3 +70,4 @@ class StatCard(ctk.CTkFrame):
         self.value_label.configure(text=str(new_value))
         if new_badge and self.badge:
             self.badge.configure(text=f" {new_badge} ")
+

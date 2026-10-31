@@ -289,3 +289,4 @@ class BarChart(ctk.CTkFrame):
                 fill=sub_color,
                 font=("Segoe UI", 9)
             )
+
