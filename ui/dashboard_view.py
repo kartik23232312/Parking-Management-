@@ -234,3 +234,4 @@ class DashboardView(ctk.CTkFrame):
     def on_theme_changed(self):
         """Redraws the donut vector chart on theme change."""
         self.occupancy_chart.redraw()
+

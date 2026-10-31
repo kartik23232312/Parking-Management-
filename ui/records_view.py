@@ -173,3 +173,4 @@ class RecordsView(ctk.CTkFrame):
             Toast(self, f"Records exported successfully to {os.path.basename(saved_path)}", level="success").grid(row=3, column=0, pady=10)
         except Exception as e:
             Toast(self, f"Export failed: {str(e)}", level="error").grid(row=3, column=0, pady=10)
+

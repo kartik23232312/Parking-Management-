@@ -247,3 +247,4 @@ class VehicleExitView(ctk.CTkFrame):
     def refresh(self):
         """Hook called when view becomes visible."""
         pass
+

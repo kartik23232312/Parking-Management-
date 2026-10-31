@@ -222,3 +222,4 @@ class VehicleEntryView(ctk.CTkFrame):
             self.error_label.configure(text=str(e))
         except Exception as e:
             self.error_label.configure(text=f"Registration failed: {str(e)}")
+
