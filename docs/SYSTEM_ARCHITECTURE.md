@@ -106,3 +106,4 @@ flowchart TD
    - Tamper-resistant: Hiding UI elements is secondary; operations reject unauthorized requests regardless of caller.
 3. **Audit Trail**:
    - All logins, logouts, rate changes, capacity adjustments, employee actions, and defect updates record timestamp, user ID, username, and description.
+

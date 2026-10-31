@@ -235,3 +235,4 @@ class EmployeeView(ctk.CTkFrame):
             Toast(self, str(e), level="error").pack(pady=4)
         except Exception as e:
             Toast(self, f"Action failed: {str(e)}", level="error").pack(pady=4)
+

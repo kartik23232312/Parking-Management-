@@ -78,3 +78,4 @@ python -m unittest tests/test_parking.py
 ```
 
 All tests operate in isolated in-memory SQLite instances (`:memory:`), ensuring that running tests never modifies production or demonstration databases.
+

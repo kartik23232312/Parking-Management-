@@ -118,3 +118,4 @@ In the top right navigation bar, click the **Theme Toggle** button (`☀️ Ligh
 2. Review real-time financial KPI cards (Today's, Weekly, Monthly, and All-Time revenue).
 3. Inspect the **7-Day Daily Revenue Trend** bar chart and **Vehicle Type Distribution** donut chart.
 4. Click **📥 Export Financial CSV** to save an executive financial summary file.
+

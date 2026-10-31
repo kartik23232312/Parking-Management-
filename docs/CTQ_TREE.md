@@ -66,3 +66,4 @@ flowchart TD
 | **Data Protection** | Cryptographic Security | Plaintext passwords in database or logs | 0 | **0** | PBKDF2 with unique salts + log redaction |
 | **Zero Admin Lockout** | High Availability | System lockout occurrences when deactivating accounts | 0 | **0** | `toggle_status` active admin check |
 | **Fast Checkout** | User Ergonomics | Time required to look up vehicle and generate receipt | < 3 seconds | **< 1 second** | Indexed SQLite queries |
+

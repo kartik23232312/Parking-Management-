@@ -92,3 +92,4 @@ ParkSmart is a self-contained desktop application built on Python 3 and CustomTk
 ### 4.3 Maintainability & Code Quality
 - Strict modular separation: `config/`, `database/`, `models/`, `services/`, `ui/`, `utils/`, and `tests/`.
 - No business logic inside presentation components.
+

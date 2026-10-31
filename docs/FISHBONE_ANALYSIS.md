@@ -63,3 +63,4 @@
 ### 2.6 Environment (Operating System & Display)
 - **Root Cause**: Windows DPI scaling distorting layouts or clipping form action buttons.
   - *Countermeasure*: Resizable root window with strict minimum dimensions (`1050x680`) and scrollable containers (`CTkScrollableFrame`).
+

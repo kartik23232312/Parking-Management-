@@ -166,3 +166,4 @@ class BugService:
 
         log_info("bug_service", "export_bugs_to_csv", f"Exported {len(bugs)} bug reports to {target_path}")
         return target_path
+

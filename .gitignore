@@ -12,6 +12,7 @@ htmlcov/
 *.sqlite3
 *.db-journal
 *.db-wal
+data/
 backups/
 
 # Logs and exports

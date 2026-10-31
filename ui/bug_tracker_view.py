@@ -426,3 +426,4 @@ class BugTrackerView(ctk.CTkFrame):
             Toast(self, f"Defects exported successfully to {os.path.basename(saved_path)}", level="success").pack(pady=4)
         except Exception as e:
             Toast(self, f"Export failed: {str(e)}", level="error").pack(pady=4)
+

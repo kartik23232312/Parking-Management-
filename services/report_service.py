@@ -150,3 +150,4 @@ class ReportService:
                 writer.writerow([s["slot_id"], s["category"], s["total_uses"], f"{s['revenue_generated']:.2f}"])
 
         return target_path
+

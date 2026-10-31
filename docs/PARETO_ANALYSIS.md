@@ -37,3 +37,4 @@ xychart-beta
 1. **Relational Constraints & Parameter Signatures**: Accounted for the primary initial test failures. Because SQLite foreign keys were set to `ON` (`PRAGMA foreign_keys = ON;`), these constraints caught orphaned test records immediately, preventing subtle data corruption from escaping into the application.
 2. **Structural Safeguards (The 80% Impact)**: Eliminating floating-point numbers, preventing duplicate entries, preventing admin lockout, and preserving slot history resolved 80% of potential operational runtime failures before user acceptance testing.
 3. **Conclusion**: By addressing the top root causes through Poka-Yoke architectural constraints, defect occurrence across the entire application dropped to zero.
+

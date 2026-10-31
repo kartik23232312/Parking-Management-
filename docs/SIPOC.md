@@ -34,3 +34,4 @@ flowchart LR
 1. **At Step 1 (Entry)**: Input validation shield checks plate regex, blocks duplicate active registrations, and ensures the chosen slot is enabled and available.
 2. **At Step 3 (Billing)**: Decimal computation ensures financial precision, applies the 15-minute grace period if applicable, and applies vehicle multipliers.
 3. **At Step 4 (Release)**: Slot status atomicity ensures that the bay is immediately available for subsequent vehicles without race conditions.
+

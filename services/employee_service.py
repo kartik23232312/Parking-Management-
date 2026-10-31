@@ -152,3 +152,4 @@ class EmployeeService:
                ORDER BY u.role_id ASC, u.username ASC;"""
         )
         return [dict(r) for r in cur.fetchall()]
+

@@ -191,3 +191,4 @@ To maintain instant query performance even with thousands of parking transaction
 4. `idx_records_entry ON parking_records(entry_time)`: Optimizes daily and weekly revenue trend queries.
 5. `idx_audit_time ON audit_logs(timestamp)`: Accelerates audit log history rendering.
 6. `idx_bugs_status ON bug_reports(status)`: Optimizes TQM defect tracker filtering.
+
