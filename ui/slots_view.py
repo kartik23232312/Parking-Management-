@@ -215,7 +215,7 @@ class SlotsView(ctk.CTkFrame):
     def _open_pricing_dialog(self, slot):
         dialog = ctk.CTkToplevel(self)
         dialog.title(f"Configure Slot {slot.slot_id} Pricing")
-        dialog.geometry("380x380")
+        dialog.geometry("420x500")
         dialog.resizable(False, False)
         dialog.transient(self.winfo_toplevel())
         dialog.grab_set()

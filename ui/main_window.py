@@ -71,7 +71,7 @@ class MainWindow(ctk.CTk):
             title_box,
             text=f"v{APP_VERSION} • Q09",
             font=FONTS["caption"],
-            text_color=("gray60", "gray70"),
+            text_color=("#4B5563", "gray70"),
             anchor="w"
         ).pack(anchor="w")
 
@@ -102,7 +102,7 @@ class MainWindow(ctk.CTk):
                 height=42,
                 anchor="w",
                 fg_color="transparent",
-                text_color=("gray80", "gray90"),
+                text_color=("#111827", "#E5E7EB"),
                 hover_color=("#E5E7EB", "#1F2937"),
                 command=lambda k=key: self.navigate_to(k)
             )
@@ -231,7 +231,7 @@ class MainWindow(ctk.CTk):
             else:
                 btn.configure(
                     fg_color="transparent",
-                    text_color=("gray80", "gray90")
+                    text_color=("#111827", "#E5E7EB")
                 )
 
         # Show target view
