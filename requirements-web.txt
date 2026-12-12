@@ -1,0 +1,3 @@
+# ParkSmart Web Edition — Minimal Cloud Server Dependencies
+# Core web server, REST API, and frontend run purely on Python's standard library.
+gunicorn>=21.2.0

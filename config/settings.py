@@ -22,7 +22,8 @@ for directory in [DATA_DIR, LOG_DIR, BACKUP_DIR, EXPORT_DIR]:
     os.makedirs(directory, exist_ok=True)
 
 # Database Settings
-DATABASE_PATH = str(DATA_DIR / "parksmart.db")
+DATABASE_PATH = os.environ.get("PARKSMART_DB_PATH", str(DATA_DIR / "parksmart.db"))
+os.makedirs(Path(DATABASE_PATH).resolve().parent, exist_ok=True)
 DATABASE_TIMEOUT = 15.0  # seconds to wait before SQLite busy timeout
 
 # Application Metadata

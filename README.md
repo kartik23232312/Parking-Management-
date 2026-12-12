@@ -155,15 +155,26 @@ pip install -r requirements.txt
 ```
 
 ### 2. Launch the Application
+
+**Desktop Application (CustomTkinter):**
 ```bash
 python main.py
 ```
-*On your very first run, ParkSmart will prompt you to set your initial Administrator password.*
+
+**Web Application (Browser / Website Edition):**
+```bash
+python web_app.py --open
+```
+Open `http://127.0.0.1:8000` in any browser, or deploy online to Render, Railway, PythonAnywhere, or Docker using the step-by-step instructions in [Web Deployment Guide](docs/WEB_DEPLOYMENT_GUIDE.md).
+
+*On your very first run (desktop or web), ParkSmart will prompt you to set your initial Administrator account.*
 
 ### 3. Optional: Seed Demonstration Data
 If evaluating the system with realistic sample data:
 ```bash
 python main.py --demo
+# or start the web server with demo data directly:
+python web_app.py --demo --open
 ```
 This initializes demo accounts:
 - **Admin**: `admin` / `Admin@1234`

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ParkSmart — Smart Parking Management System [TQM Q09]</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- AUTHENTICATION / FIRST-RUN SETUP SCREEN -->
+  <div id="auth-screen" class="auth-screen hidden">
+    <div class="auth-topbar">
+      <button id="auth-theme-toggle" class="btn btn-ghost btn-sm" type="button">☀️ Light</button>
+    </div>
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="brand-badge-lg">P</div>
+        <h1 id="auth-title">ParkSmart</h1>
+        <p id="auth-subtitle" class="muted">Smart Parking Management System • TQM Q09 — Reduce Bugs</p>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="form-stack hidden" novalidate>
+        <div class="field">
+          <label for="login-username">Username</label>
+          <input id="login-username" type="text" autocomplete="username" placeholder="Enter your username" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <div class="input-with-action">
+            <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+            <button type="button" class="toggle-pwd" data-target="login-password" aria-label="Show password">👁</button>
+          </div>
+        </div>
+        <div id="login-error" class="form-error hidden"></div>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+
+      <!-- First-Run Admin Setup Wizard -->
+      <form id="setup-form" class="form-stack hidden" novalidate>
+        <div class="info-banner">
+          <strong>First-Run Setup:</strong> No administrator exists yet. Create your primary Admin account to initialize ParkSmart.
+        </div>
+        <div class="field">
+          <label for="setup-fullname">Full Name *</label>
+          <input id="setup-fullname" type="text" placeholder="e.g. System Administrator" required />
+        </div>
+        <div class="field">
+          <label for="setup-username">Admin Username *</label>
+          <input id="setup-username" type="text" placeholder="3-30 chars (letters, numbers, _ . -)" required />
+        </div>
+        <div class="field">
+          <label for="setup-password">Password *</label>
+          <input id="setup-password" type="password" placeholder="Min 6 chars with letter & number" required />
+        </div>
+        <div class="field">
+          <label for="setup-confirm">Confirm Password *</label>
+          <input id="setup-confirm" type="password" placeholder="Re-enter password" required />
+        </div>
+        <div id="setup-error" class="form-error hidden"></div>
+        <button id="setup-submit" type="submit" class="btn btn-success btn-block">Create Administrator Account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-badge">P</div>
+        <div>
+          <div class="brand-name">ParkSmart</div>
+          <div id="brand-meta" class="brand-meta">v1.0.0 • Q09</div>
+        </div>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav" aria-label="Primary Navigation">
+        <!-- Populated dynamically by role -->
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="db-status-pill">
+          <span class="dot-green"></span>
+          <span>SQLite Engine Active</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="btn btn-ghost btn-icon" type="button" aria-label="Open menu">☰</button>
+          <h2 id="page-title" class="page-title">Dashboard Overview</h2>
+        </div>
+
+        <div class="topbar-right">
+          <button id="theme-toggle-btn" class="btn btn-secondary btn-sm" type="button">☀️ Light</button>
+          <button id="user-profile-btn" class="user-pill" type="button" title="Click to change password">
+            <span id="user-display-name">User</span>
+            <span id="user-role-badge" class="role-badge">ROLE</span>
+          </button>
+          <button id="logout-btn" class="btn btn-danger btn-sm" type="button">Logout</button>
+        </div>
+      </header>
+
+      <main id="view-container" class="view-container">
+        <!-- VIEW 1: DASHBOARD -->
+        <section id="view-dashboard" class="view hidden"></section>
+
+        <!-- VIEW 2: VEHICLE ENTRY -->
+        <section id="view-entry" class="view hidden"></section>
+
+        <!-- VIEW 3: VEHICLE EXIT & BILLING -->
+        <section id="view-exit" class="view hidden"></section>
+
+        <!-- VIEW 4: SLOTS & PRICING -->
+        <section id="view-slots" class="view hidden"></section>
+
+        <!-- VIEW 5: RECORDS & HISTORY -->
+        <section id="view-records" class="view hidden"></section>
+
+        <!-- VIEW 6: EMPLOYEES (ADMIN) -->
+        <section id="view-employees" class="view hidden"></section>
+
+        <!-- VIEW 7: BUG TRACKER (Q09) -->
+        <section id="view-bug_tracker" class="view hidden"></section>
+
+        <!-- VIEW 8: REPORTS & ANALYTICS (ADMIN) -->
+        <section id="view-reports" class="view hidden"></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- REUSABLE MODAL BACKDROP -->
+  <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Modal</h3>
+        <button id="modal-close" class="btn btn-ghost btn-icon" type="button" aria-label="Close modal">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

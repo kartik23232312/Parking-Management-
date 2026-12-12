@@ -9,6 +9,7 @@ Follows TQM Q09 (Reduce Bugs).
 import unittest
 import os
 import tempfile
+from datetime import datetime
 from database.connection import get_connection
 from database.schema import initialize_database
 from services.report_service import ReportService
@@ -29,16 +30,17 @@ class TestReportService(unittest.TestCase):
         uid = user_repo.create("attendant1", pwd_hash, salt, "Attendant Sam", 2)
 
         record_repo = ParkingRecordRepository(self.conn)
+        today = datetime.now().strftime("%Y-%m-%d")
         # Entry 1 (completed exit with fee 60.0)
-        rec1 = record_repo.create_entry("DL01AA1111", "Car", None, None, "P001", uid, 30.0, "2026-10-31 09:00:00")
-        record_repo.complete_exit(rec1, "2026-10-31 11:00:00", uid, 120, 60.0, "REC-001")
+        rec1 = record_repo.create_entry("DL01AA1111", "Car", None, None, "P001", uid, 30.0, f"{today} 09:00:00")
+        record_repo.complete_exit(rec1, f"{today} 11:00:00", uid, 120, 60.0, "REC-001")
 
         # Entry 2 (completed exit with fee 25.0)
-        rec2 = record_repo.create_entry("MH12BB2222", "Bike", None, None, "P001", uid, 30.0, "2026-10-31 10:00:00")
-        record_repo.complete_exit(rec2, "2026-10-31 11:00:00", uid, 60, 25.0, "REC-002")
+        rec2 = record_repo.create_entry("MH12BB2222", "Bike", None, None, "P001", uid, 30.0, f"{today} 10:00:00")
+        record_repo.complete_exit(rec2, f"{today} 11:00:00", uid, 60, 25.0, "REC-002")
 
         # Entry 3 (active parked)
-        record_repo.create_entry("KA05CC3333", "Car", None, None, "P002", uid, 30.0, "2026-10-31 11:30:00")
+        record_repo.create_entry("KA05CC3333", "Car", None, None, "P002", uid, 30.0, f"{today} 11:30:00")
         self.conn.commit()
 
     def tearDown(self):

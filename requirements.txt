@@ -1,7 +1,11 @@
 # ParkSmart — Smart Parking Management System
 # Production Requirements (Python 3.10+)
 
+# Desktop GUI dependencies
 customtkinter>=6.0.0
 packaging>=24.0
 darkdetect>=0.8.0
+
+# Production WSGI server for Linux cloud deployment
+gunicorn>=21.2.0; sys_platform != "win32"
 
