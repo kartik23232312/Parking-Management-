@@ -48,16 +48,16 @@ class TestDatabaseLayer(unittest.TestCase):
             self.assertIsNotNone(cur.fetchone(), f"Table {tbl} was not created!")
 
     def test_initial_slots_seeded(self):
-        """Verifies default capacity (20 slots) is properly seeded with correct categories."""
+        """Verifies default capacity (20 slots) is properly seeded with uniform parking bays."""
         slot_repo = SlotRepository(self.conn)
         slots = slot_repo.list_all()
         self.assertEqual(len(slots), 20)
         self.assertEqual(slots[0].slot_id, "P001")
-        self.assertEqual(slots[0].category, "Standard")
+        self.assertEqual(slots[0].category, "General")
         self.assertEqual(slots[0].base_hourly_rate, 30.00)
         self.assertEqual(slots[-1].slot_id, "P020")
-        self.assertEqual(slots[-1].category, "VIP")
-        self.assertEqual(slots[-1].base_hourly_rate, 100.00)
+        self.assertEqual(slots[-1].category, "General")
+        self.assertEqual(slots[-1].base_hourly_rate, 30.00)
 
     def test_check_constraint_negative_rate(self):
         """Verifies that inserting a negative parking rate triggers an IntegrityError constraint violation."""

@@ -2,37 +2,57 @@
 ## ParkSmart — TQM Quality Goal Q09: Reduce Bugs
 **Evaluation Standard:** AIAG/VDA FMEA Standard  
 **Formula:** $\text{Risk Priority Number (RPN)} = \text{Severity (S)} \times \text{Occurrence (O)} \times \text{Detection (D)}$  
-**Rating Scales:** 1 (Lowest Risk / Readily Detected) to 10 (Highest Severity / Undetectable)
+**Rating Scales:** 1 (Lowest Risk / Readily Detected) to 10 (Highest Severity / Undetectable)  
+**Excel Workbook (Formula-Driven, Module & Process Mapped):** [`docs/tqm_deliverables/ParkSmart_FMEA_Analysis.xlsx`](tqm_deliverables/ParkSmart_FMEA_Analysis.xlsx)
 
 ---
 
-## 1. FMEA Analysis Matrix
+## 1. Module & Process FMEA Analysis Matrix
 
-| Item # | Process / Subsystem | Potential Failure Mode | Potential Failure Effects | Potential Causes | Initial S | Initial O | Initial D | Initial RPN | Recommended Corrective Action (Poka-Yoke) | Revised S | Revised O | Revised D | Revised RPN |
-|---|---|---|---|---|:---:|:---:|:---:|:---:|---|:---:|:---:|:---:|:---:|
-| **F-01** | **Slot Decommissioning** | Deleting a slot while a vehicle is parked | Vehicle record orphaned; loss of billing tracking | Admin reduces capacity without checking current occupancy | 8 | 5 | 6 | **240** | Added programmatic pre-contraction check: if any candidate slot is `Occupied`, raise `CapacityError` and abort transaction. | 8 | 1 | 2 | **16** |
-| **F-02** | **Historical Reporting** | Deleting slots with historical transactions | Foreign key violation; historic receipts cannot resolve slot metadata | SQLite `CASCADE` or hard delete on slot deletion | 9 | 4 | 5 | **180** | Implemented slot retirement: slots with history are preserved and marked `is_enabled=0, status='Maintenance'`. | 9 | 1 | 1 | **9** |
-| **F-03** | **Fee Calculation** | Floating-point rounding discrepancies (e.g. ₹30.0000004) | Financial audit mismatches, customer overcharging | Python standard `float` IEEE-754 inaccuracy | 6 | 7 | 4 | **168** | Refactored calculation engine to use standard-library `Decimal` with explicit `ROUND_HALF_UP` quantizing. | 6 | 1 | 1 | **6** |
-| **F-04** | **Vehicle Entry** | Same vehicle registered twice concurrently | Duplicate slot allocation; inventory skew | Attendant re-enters plate or duplicate click | 7 | 6 | 4 | **168** | Added active query check `get_active_by_vehicle()` in `register_entry()`; raises `DuplicateVehicleError`. | 7 | 1 | 1 | **7** |
-| **F-05** | **Account Administration** | Admin deactivates their own only active admin account | System lockout; nobody can access administrative panel | Accidental status toggle on self in UI | 9 | 3 | 5 | **135** | Added immutable safeguard in `toggle_status`: reject deactivation if `count_active_admins() <= 1`. | 9 | 1 | 1 | **9** |
-| **F-06** | **Credential Storage** | Plaintext password leakage from database file | Security breach; unauthorized attendant access | Weak or unhashed password storage | 10 | 3 | 4 | **120** | Enforced PBKDF2-HMAC-SHA256 (100k iterations) with 16-byte random salt. Constant-time verification. | 10 | 1 | 1 | **10** |
-| **F-07** | **Data Entry** | Negative or malformed parking fees accepted | Corrupt revenue statistics; system crash | User enters negative number or text string in fee box | 7 | 4 | 4 | **112** | Added `validate_parking_fee` boundary checks (`Decimal >= 0.00`) and SQLite `CHECK(base_hourly_rate >= 0.0)`. | 7 | 1 | 1 | **7** |
-| **F-08** | **Database Concurrency** | SQLite `database is locked` error on simultaneous read/write | Transaction crash; attendant interrupted during entry | Default SQLite rollback journal mode | 7 | 4 | 4 | **112** | Enabled Write-Ahead Logging (`PRAGMA journal_mode = WAL;`) and 15.0 second busy timeout. | 7 | 1 | 2 | **14** |
+| Item # | Layer | Project Module | Process / Function | Potential Failure Mode | Potential Failure Effects | Potential Causes | Init S | Init O | Init D | Init RPN | Corrective Action (Poka-Yoke) | Rev S' | Rev O' | Rev D' | Rev RPN | Reduction |
+|---|---|---|---|---|---|---|:---:|:---:|:---:|:---:|---|:---:|:---:|:---:|:---:|:---:|
+| **F-01** | Services | `services/capacity_service.py` | `update_capacity()` | Deleting a slot while a vehicle is parked | Vehicle record orphaned; loss of billing tracking | Admin reduces capacity without checking occupancy | 8 | 5 | 6 | **240** | Pre-contraction occupancy check raises `CapacityError` and aborts transaction. | 8 | 1 | 2 | **16** | 93.3% |
+| **F-02** | Services | `services/capacity_service.py` | `update_capacity()` | Deleting slots with historical transactions | Foreign key violation; historic receipts lose slot info | SQLite `ON DELETE RESTRICT` or hard delete | 9 | 4 | 5 | **180** | Safe slot retirement: historical slots marked `is_enabled=0, status='Maintenance'`. | 9 | 1 | 1 | **9** | 95.0% |
+| **F-03** | Services | `services/pricing_service.py` | `calculate_bill()` | Floating-point rounding drift (e.g. ₹30.0000004) | Financial audit mismatches; customer overcharging | Standard `float` IEEE-754 inaccuracy | 6 | 7 | 4 | **168** | Refactored billing engine to `Decimal` with `ROUND_HALF_UP` quantizing. | 6 | 1 | 1 | **6** | 96.4% |
+| **F-04** | Services | `services/parking_service.py` | `register_entry()` | Same vehicle registered twice concurrently | Duplicate slot allocation; occupancy skew | Attendant re-enters plate or double-clicks | 7 | 6 | 4 | **168** | Added `get_active_by_vehicle()` check; raises `DuplicateVehicleError` / HTTP `409`. | 7 | 1 | 1 | **7** | 95.8% |
+| **F-05** | Services | `services/employee_service.py` | `toggle_status()` | Admin deactivates the only active Admin | Total system lockout; no admin access | Missing cardinality guard on self-deactivation | 9 | 3 | 5 | **135** | Safeguard blocks deactivation when `count_active_admins() <= 1`. | 9 | 1 | 1 | **9** | 93.3% |
+| **F-06** | Security | `utils/security.py` | `hash_password()` | Plaintext password leakage from DB file | Unauthorized access & credential compromise | Unhashed or unsalted password storage | 10 | 3 | 4 | **120** | Enforced PBKDF2-HMAC-SHA256 (100k iterations), 16-byte random salt, constant-time verify. | 10 | 1 | 1 | **10** | 91.7% |
+| **F-07** | Security | `utils/validators.py` | `validate_parking_fee()` | Negative or malformed parking fee accepted | Corrupt revenue statistics; system error | Missing numeric boundary validation | 7 | 4 | 4 | **112** | Added `Decimal >= 0.00` validator and SQLite `CHECK(base_hourly_rate >= 0.0)`. | 7 | 1 | 1 | **7** | 93.8% |
+| **F-08** | Database | `database/connection.py` | `get_connection()` | SQLite `database is locked` on concurrent writes | Transaction crash during entry/checkout | Default rollback journal blocking readers/writers | 7 | 4 | 4 | **112** | Enabled `PRAGMA journal_mode = WAL`, 15s timeout, and per-request web connections. | 7 | 1 | 2 | **14** | 87.5% |
+| **F-09** | Database | `database/repositories.py` | Parameterized SQL | SQL injection or orphaned foreign key rows | DB corruption or unauthorized queries | String-formatted SQL or disabled FK enforcement | 9 | 3 | 4 | **108** | 100% parameterized `?` queries and `PRAGMA foreign_keys = ON` per connection. | 9 | 1 | 1 | **9** | 91.7% |
+| **F-10** | Desktop UI | `ui/components/toast.py` | `Toast.pack()` | `TclError` geometry conflict (`pack` inside `grid`) | Entry succeeds in DB but UI displays TclError | Mixing `pack` and `grid` in CTk frame | 6 | 6 | 5 | **180** | Rewrote `Toast` using `.place(relx=0.5, y=14)` with safe `pack`/`grid` overrides. | 6 | 1 | 1 | **6** | 96.7% |
+| **F-11** | Desktop UI | `ui/main_window.py` & `ui/slots_view.py` | Sidebar & Edit Modal | Light Mode nav invisible & Edit Slot Save clipped | Unreadable nav items; unable to click Save | Low-contrast light tuple (`gray80`) & 380px modal | 5 | 6 | 4 | **120** | Set nav color `("#111827", "#E5E7EB")`; expanded Edit Slot dialog to `420x500`. | 5 | 1 | 1 | **5** | 95.8% |
+| **F-12** | Web Layer | `web/session.py` & `web/app.py` | `resolve_authenticated_user()` | Deactivated user or forged cookie accesses Admin API | Unauthorized capacity/pricing/staff edits | Trusting unsigned cookies or stale role state | 9 | 4 | 4 | **144** | HMAC-SHA256 `HttpOnly` cookies + live DB `is_active` check & `AuthService` RBAC. | 9 | 1 | 1 | **9** | 93.8% |
+| **F-13** | Web Layer | `web/app.py` | `_handle_static()` | Path traversal exposing DB or config files | Source or SQLite file leak over HTTP | Unchecked static URL path joining | 9 | 3 | 5 | **135** | Whitelisted static files + `Path.resolve()` containment check inside `web/static`. | 9 | 1 | 1 | **9** | 93.3% |
+| **F-14** | QA & Reports | `services/report_service.py` & `tests/` | `get_daily_revenue_trend()` | Date-hardcoded tests failing / unsafe DOM output | False test failures or web XSS on inputs | Static `2026-10-31` fixture & raw HTML strings | 6 | 4 | 4 | **96** | Dynamic `datetime.now()` test dates + `escapeHtml()` across all browser templates. | 6 | 1 | 1 | **6** | 93.8% |
 
 ---
 
-## 2. RPN Reduction Analysis
+## 2. Architecture Layer Risk Summary
+
+| Architecture Layer | Failure Modes | Total Initial RPN | Avg Initial RPN | Avg Revised RPN | Layer Risk Reduction |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Services** (`services/`) | 5 | 891 | 178.2 | 9.4 | **94.7%** |
+| **Security** (`utils/`) | 2 | 232 | 116.0 | 8.5 | **92.7%** |
+| **Database** (`database/`) | 2 | 220 | 110.0 | 11.5 | **89.5%** |
+| **Desktop UI** (`ui/`) | 2 | 300 | 150.0 | 5.5 | **96.3%** |
+| **Web Layer** (`web/`) | 2 | 279 | 139.5 | 9.0 | **93.5%** |
+| **QA & Reports** (`services/report_service.py`, `tests/`) | 1 | 96 | 96.0 | 6.0 | **93.8%** |
+| **OVERALL SYSTEM** | **14** | **2018** | **144.1** | **8.7** | **94.0%** |
+
+---
+
+## 3. RPN Reduction Analysis
 
 ```mermaid
 xychart-beta
-    title "Failure Mode RPN Before vs After Corrective Action (TQM Q09)"
-    x-axis ["F-01 Slot", "F-02 History", "F-03 Float", "F-04 Duplicate", "F-05 Lockout", "F-06 Passwords", "F-07 Fees", "F-08 DB Lock"]
+    title "Module-Mapped FMEA RPN Before vs After Corrective Action (TQM Q09)"
+    x-axis ["F-01", "F-02", "F-03", "F-04", "F-05", "F-06", "F-07", "F-08", "F-09", "F-10", "F-11", "F-12", "F-13", "F-14"]
     y-axis "Risk Priority Number (RPN)" 0 --> 260
-    bar [240, 180, 168, 168, 135, 120, 112, 112]
-    line [16, 9, 6, 7, 9, 10, 7, 14]
+    bar [240, 180, 168, 168, 135, 120, 112, 112, 108, 180, 120, 144, 135, 96]
+    line [16, 9, 6, 7, 9, 10, 7, 14, 9, 6, 5, 9, 9, 6]
 ```
 
 ### Key Takeaways
-1. **Critical High-Risk Items Addressed**: The three highest risks (F-01: Slot Deletion while Occupied at RPN 240, F-02: Deleting Slots with History at RPN 180, and F-03: Floating-Point Errors at RPN 168) were reduced to negligible risk levels ($\le 16$) through automated programmatic controls.
-2. **Elimination of Severe Failure Modes**: All failure modes now feature an Occurrence rating of 1, because automated assertions and database constraints reject the invalid conditions at runtime.
-
+1. **Average RPN reduced by 94.0%** (from **144.1** down to **8.7** across 14 failure modes spanning every module in the project).
+2. **All Critical & High Risks Eliminated**: Every post-mitigation RPN is $\le 16$, verified continuously by the 65-test automated `unittest` regression suite.

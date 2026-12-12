@@ -28,6 +28,7 @@ class ParkingRecord:
     is_active: bool = True
     entry_by_username: Optional[str] = None
     exit_by_username: Optional[str] = None
+    floor_name: Optional[str] = None
 
     @property
     def is_currently_parked(self) -> bool:

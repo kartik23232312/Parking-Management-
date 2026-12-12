@@ -46,15 +46,20 @@ MINIMUM_PARKING_FEE = 20.00
 GRACE_PERIOD_MINUTES = 15  # Free exit if under grace period
 BILLING_INTERVAL_MINUTES = 60  # Per-hour billing increment
 
-# Slot Categories and Default Rates
+# Uniform Parking Slot Category (no Premium/VIP/Standard tiers; price is by vehicle type)
+DEFAULT_SLOT_CATEGORY = "General"
 SLOT_CATEGORIES = {
-    "Standard": 30.00,
-    "Premium": 50.00,
-    "VIP": 100.00,
-    "Disabled/EV": 25.00
+    "General": DEFAULT_HOURLY_RATE,
 }
 
-# Supported Vehicle Types and Billing Multipliers
+# Supported Vehicle Types and Hourly Rates / Multipliers
+VEHICLE_HOURLY_RATES = {
+    "Car": 30.00,
+    "Bike": 15.00,
+    "Scooter": 15.00,
+    "Other": 45.00,
+}
+
 VEHICLE_TYPES = {
     "Car": 1.0,
     "Bike": 0.5,

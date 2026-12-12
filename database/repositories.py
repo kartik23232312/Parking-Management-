@@ -8,6 +8,7 @@ and clean separation of SQL from domain business logic.
 import sqlite3
 from typing import List, Optional, Dict, Any
 from models.user import User, Role
+from models.floor import Floor
 from models.parking_slot import ParkingSlot
 from models.vehicle_record import ParkingRecord
 from models.bug_report import BugReport
@@ -134,22 +135,96 @@ class UserRepository:
 
 
 # ==============================================================================
+# FLOOR REPOSITORY (MULTI-FLOOR BUILDING SUPPORT)
+# ==============================================================================
+class FloorRepository:
+    def __init__(self, conn: sqlite3.Connection):
+        self.conn = conn
+
+    @staticmethod
+    def _map_row(row: sqlite3.Row) -> Floor:
+        return Floor(
+            floor_id=row["floor_id"],
+            floor_code=row["floor_code"],
+            floor_name=row["floor_name"],
+            floor_number=row["floor_number"],
+            description=row["description"],
+            is_active=bool(row["is_active"]),
+            created_at=row["created_at"],
+        )
+
+    def list_all(self, active_only: bool = False) -> List[Floor]:
+        cur = self.conn.cursor()
+        sql = "SELECT * FROM floors"
+        if active_only:
+            sql += " WHERE is_active = 1"
+        sql += " ORDER BY floor_number ASC, floor_id ASC;"
+        cur.execute(sql)
+        return [self._map_row(r) for r in cur.fetchall()]
+
+    def list_with_stats(self) -> List[Dict[str, Any]]:
+        cur = self.conn.cursor()
+        cur.execute(
+            """SELECT f.floor_id, f.floor_code, f.floor_name, f.floor_number,
+                      f.description, f.is_active, f.created_at,
+                      SUM(CASE WHEN s.is_enabled = 1 THEN 1 ELSE 0 END) AS total_slots,
+                      SUM(CASE WHEN s.is_enabled = 1 AND s.status = 'Available' THEN 1 ELSE 0 END) AS available_slots,
+                      SUM(CASE WHEN s.is_enabled = 1 AND s.status = 'Occupied' THEN 1 ELSE 0 END) AS occupied_slots,
+                      SUM(CASE WHEN s.is_enabled = 1 AND s.status = 'Reserved' THEN 1 ELSE 0 END) AS reserved_slots,
+                      SUM(CASE WHEN s.is_enabled = 1 AND s.status = 'Maintenance' THEN 1 ELSE 0 END) AS maintenance_slots
+               FROM floors f
+               LEFT JOIN parking_slots s ON s.floor_id = f.floor_id
+               GROUP BY f.floor_id
+               ORDER BY f.floor_number ASC, f.floor_id ASC;"""
+        )
+        rows = []
+        for r in cur.fetchall():
+            d = dict(r)
+            for k in ("total_slots", "available_slots", "occupied_slots", "reserved_slots", "maintenance_slots"):
+                d[k] = d[k] or 0
+            d["is_active"] = bool(d["is_active"])
+            rows.append(d)
+        return rows
+
+    def get_by_id(self, floor_id: int) -> Optional[Floor]:
+        cur = self.conn.cursor()
+        cur.execute("SELECT * FROM floors WHERE floor_id = ?;", (floor_id,))
+        row = cur.fetchone()
+        return self._map_row(row) if row else None
+
+    def get_by_code(self, floor_code: str) -> Optional[Floor]:
+        cur = self.conn.cursor()
+        cur.execute("SELECT * FROM floors WHERE UPPER(floor_code) = UPPER(?);", (floor_code.strip(),))
+        row = cur.fetchone()
+        return self._map_row(row) if row else None
+
+    def create(self, floor_code: str, floor_name: str, floor_number: int, description: Optional[str] = None) -> int:
+        cur = self.conn.cursor()
+        cur.execute(
+            """INSERT INTO floors (floor_code, floor_name, floor_number, description, is_active, created_at)
+               VALUES (?, ?, ?, ?, 1, ?);""",
+            (floor_code.strip().upper(), floor_name.strip(), int(floor_number), description, now_iso()),
+        )
+        return cur.lastrowid
+
+    def update(self, floor_id: int, floor_name: str, description: Optional[str], is_active: bool):
+        cur = self.conn.cursor()
+        cur.execute(
+            """UPDATE floors SET floor_name = ?, description = ?, is_active = ? WHERE floor_id = ?;""",
+            (floor_name.strip(), description, 1 if is_active else 0, floor_id),
+        )
+
+
+# ==============================================================================
 # PARKING SLOT REPOSITORY
 # ==============================================================================
 class SlotRepository:
     def __init__(self, conn: sqlite3.Connection):
         self.conn = conn
 
-    def get_by_id(self, slot_id: str) -> Optional[ParkingSlot]:
-        cur = self.conn.cursor()
-        cur.execute(
-            """SELECT slot_id, slot_number, category, base_hourly_rate, status, is_enabled, updated_at
-               FROM parking_slots WHERE slot_id = ?;""",
-            (slot_id.strip(),)
-        )
-        row = cur.fetchone()
-        if not row:
-            return None
+    @staticmethod
+    def _map_slot(row: sqlite3.Row) -> ParkingSlot:
+        keys = row.keys()
         return ParkingSlot(
             slot_id=row["slot_id"],
             slot_number=row["slot_number"],
@@ -157,48 +232,57 @@ class SlotRepository:
             base_hourly_rate=row["base_hourly_rate"],
             status=row["status"],
             is_enabled=bool(row["is_enabled"]),
-            updated_at=row["updated_at"]
+            updated_at=row["updated_at"],
+            floor_id=row["floor_id"] if "floor_id" in keys and row["floor_id"] is not None else 1,
+            floor_code=row["floor_code"] if "floor_code" in keys else None,
+            floor_name=row["floor_name"] if "floor_name" in keys else None,
         )
 
-    def list_all(self) -> List[ParkingSlot]:
+    def get_by_id(self, slot_id: str) -> Optional[ParkingSlot]:
         cur = self.conn.cursor()
         cur.execute(
-            """SELECT slot_id, slot_number, category, base_hourly_rate, status, is_enabled, updated_at
-               FROM parking_slots ORDER BY slot_number ASC;"""
+            """SELECT s.slot_id, s.slot_number, s.floor_id, s.category, s.base_hourly_rate,
+                      s.status, s.is_enabled, s.updated_at,
+                      f.floor_code, f.floor_name
+               FROM parking_slots s
+               LEFT JOIN floors f ON s.floor_id = f.floor_id
+               WHERE s.slot_id = ?;""",
+            (slot_id.strip(),)
         )
-        slots = []
-        for row in cur.fetchall():
-            slots.append(ParkingSlot(
-                slot_id=row["slot_id"],
-                slot_number=row["slot_number"],
-                category=row["category"],
-                base_hourly_rate=row["base_hourly_rate"],
-                status=row["status"],
-                is_enabled=bool(row["is_enabled"]),
-                updated_at=row["updated_at"]
-            ))
-        return slots
+        row = cur.fetchone()
+        return self._map_slot(row) if row else None
 
-    def list_available(self) -> List[ParkingSlot]:
+    def list_all(self, floor_id: Optional[int] = None) -> List[ParkingSlot]:
         cur = self.conn.cursor()
-        cur.execute(
-            """SELECT slot_id, slot_number, category, base_hourly_rate, status, is_enabled, updated_at
-               FROM parking_slots 
-               WHERE status = 'Available' AND is_enabled = 1
-               ORDER BY slot_number ASC;"""
-        )
-        slots = []
-        for row in cur.fetchall():
-            slots.append(ParkingSlot(
-                slot_id=row["slot_id"],
-                slot_number=row["slot_number"],
-                category=row["category"],
-                base_hourly_rate=row["base_hourly_rate"],
-                status=row["status"],
-                is_enabled=bool(row["is_enabled"]),
-                updated_at=row["updated_at"]
-            ))
-        return slots
+        sql = """SELECT s.slot_id, s.slot_number, s.floor_id, s.category, s.base_hourly_rate,
+                        s.status, s.is_enabled, s.updated_at,
+                        f.floor_code, f.floor_name
+                 FROM parking_slots s
+                 LEFT JOIN floors f ON s.floor_id = f.floor_id"""
+        params = []
+        if floor_id is not None:
+            sql += " WHERE s.floor_id = ?"
+            params.append(floor_id)
+        sql += " ORDER BY COALESCE(f.floor_number, 0) ASC, s.slot_number ASC;"
+        cur.execute(sql, tuple(params))
+        return [self._map_slot(r) for r in cur.fetchall()]
+
+    def list_available(self, floor_id: Optional[int] = None) -> List[ParkingSlot]:
+        cur = self.conn.cursor()
+        sql = """SELECT s.slot_id, s.slot_number, s.floor_id, s.category, s.base_hourly_rate,
+                        s.status, s.is_enabled, s.updated_at,
+                        f.floor_code, f.floor_name
+                 FROM parking_slots s
+                 LEFT JOIN floors f ON s.floor_id = f.floor_id
+                 WHERE s.status = 'Available' AND s.is_enabled = 1
+                   AND COALESCE(f.is_active, 1) = 1"""
+        params = []
+        if floor_id is not None:
+            sql += " AND s.floor_id = ?"
+            params.append(floor_id)
+        sql += " ORDER BY COALESCE(f.floor_number, 0) ASC, s.slot_number ASC;"
+        cur.execute(sql, tuple(params))
+        return [self._map_slot(r) for r in cur.fetchall()]
 
     def count_by_status(self) -> Dict[str, int]:
         cur = self.conn.cursor()
@@ -242,12 +326,12 @@ class SlotRepository:
             (slot_id, old_rate, new_rate, changed_by_user_id, now, reason or "Administrative update")
         )
 
-    def add_slot(self, slot_id: str, slot_number: int, category: str, rate: float):
+    def add_slot(self, slot_id: str, slot_number: int, category: str, rate: float, floor_id: int = 1):
         cur = self.conn.cursor()
         cur.execute(
-            """INSERT INTO parking_slots (slot_id, slot_number, category, base_hourly_rate, status, is_enabled, updated_at)
-               VALUES (?, ?, ?, ?, 'Available', 1, ?);""",
-            (slot_id, slot_number, category, rate, now_iso())
+            """INSERT INTO parking_slots (slot_id, slot_number, floor_id, category, base_hourly_rate, status, is_enabled, updated_at)
+               VALUES (?, ?, ?, ?, ?, 'Available', 1, ?);""",
+            (slot_id, slot_number, floor_id, category, rate, now_iso())
         )
 
     def delete_slot(self, slot_id: str):
@@ -271,10 +355,13 @@ class ParkingRecordRepository:
     def get_active_by_vehicle(self, vehicle_number: str) -> Optional[ParkingRecord]:
         cur = self.conn.cursor()
         cur.execute(
-            """SELECT r.*, u1.username as entry_by_username, u2.username as exit_by_username
+            """SELECT r.*, u1.username as entry_by_username, u2.username as exit_by_username,
+                      f.floor_name as floor_name
                FROM parking_records r
                LEFT JOIN users u1 ON r.entry_by_user_id = u1.user_id
                LEFT JOIN users u2 ON r.exit_by_user_id = u2.user_id
+               LEFT JOIN parking_slots s ON r.slot_id = s.slot_id
+               LEFT JOIN floors f ON s.floor_id = f.floor_id
                WHERE UPPER(r.vehicle_number) = UPPER(?) AND r.is_active = 1 AND r.exit_time IS NULL;""",
             (vehicle_number.strip(),)
         )
@@ -286,10 +373,13 @@ class ParkingRecordRepository:
     def get_active_by_slot(self, slot_id: str) -> Optional[ParkingRecord]:
         cur = self.conn.cursor()
         cur.execute(
-            """SELECT r.*, u1.username as entry_by_username, u2.username as exit_by_username
+            """SELECT r.*, u1.username as entry_by_username, u2.username as exit_by_username,
+                      f.floor_name as floor_name
                FROM parking_records r
                LEFT JOIN users u1 ON r.entry_by_user_id = u1.user_id
                LEFT JOIN users u2 ON r.exit_by_user_id = u2.user_id
+               LEFT JOIN parking_slots s ON r.slot_id = s.slot_id
+               LEFT JOIN floors f ON s.floor_id = f.floor_id
                WHERE r.slot_id = ? AND r.is_active = 1 AND r.exit_time IS NULL;""",
             (slot_id.strip(),)
         )
@@ -328,10 +418,13 @@ class ParkingRecordRepository:
     def get_by_id(self, record_id: int) -> Optional[ParkingRecord]:
         cur = self.conn.cursor()
         cur.execute(
-            """SELECT r.*, u1.username as entry_by_username, u2.username as exit_by_username
+            """SELECT r.*, u1.username as entry_by_username, u2.username as exit_by_username,
+                      f.floor_name as floor_name
                FROM parking_records r
                LEFT JOIN users u1 ON r.entry_by_user_id = u1.user_id
                LEFT JOIN users u2 ON r.exit_by_user_id = u2.user_id
+               LEFT JOIN parking_slots s ON r.slot_id = s.slot_id
+               LEFT JOIN floors f ON s.floor_id = f.floor_id
                WHERE r.record_id = ?;""",
             (record_id,)
         )
@@ -343,10 +436,13 @@ class ParkingRecordRepository:
     def list_records(self, status_filter: str = "all", vehicle_search: str = "",
                      slot_search: str = "", limit: int = 200) -> List[ParkingRecord]:
         cur = self.conn.cursor()
-        query = """SELECT r.*, u1.username as entry_by_username, u2.username as exit_by_username
+        query = """SELECT r.*, u1.username as entry_by_username, u2.username as exit_by_username,
+                          f.floor_name as floor_name
                    FROM parking_records r
                    LEFT JOIN users u1 ON r.entry_by_user_id = u1.user_id
                    LEFT JOIN users u2 ON r.exit_by_user_id = u2.user_id
+                   LEFT JOIN parking_slots s ON r.slot_id = s.slot_id
+                   LEFT JOIN floors f ON s.floor_id = f.floor_id
                    WHERE 1=1"""
         params = []
 
@@ -409,7 +505,8 @@ class ParkingRecordRepository:
             notes=row["notes"],
             is_active=bool(row["is_active"]),
             entry_by_username=row["entry_by_username"],
-            exit_by_username=row["exit_by_username"]
+            exit_by_username=row["exit_by_username"],
+            floor_name=row["floor_name"] if "floor_name" in row.keys() else None,
         )
 
 

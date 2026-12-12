@@ -207,6 +207,18 @@ class AuthService:
         if not self.session.is_authenticated:
             raise PermissionDeniedError("Authentication required. Please log in.")
 
+    def require_attendant_only(self):
+        """
+        Enforces strict separation of duties: Vehicle entry/exit operations
+        are restricted to Attendants only; Administrators cannot perform them.
+        """
+        if not self.session.is_authenticated:
+            raise PermissionDeniedError("Authentication required. Please log in.")
+        if self.session.is_admin:
+            raise PermissionDeniedError(
+                "Access denied: Administrators cannot perform vehicle entry or exit operations. Please use an Attendant account."
+            )
+
     def change_password(self, user_id: int, current_password: str, new_password: str):
         """
         Changes a user's password.

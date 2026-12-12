@@ -1,6 +1,6 @@
 # ParkSmart Web Edition — Deployment & Hosting Guide
 
-ParkSmart now runs both as a **Desktop App** (`python main.py`) and as a **Full Web Application** (`python web_app.py` / `wsgi:application`) sharing the same SQLite database, RBAC security, decimal billing engine, and TQM Q09 Bug Tracker.
+ParkSmart is a **pure Web Application** (`python main.py` / `python web_app.py` / `wsgi:application`) powered by Python's standard-library WSGI engine, SQLite database with WAL mode, RBAC security, decimal billing engine, printable official receipts, and TQM Q09 Bug Tracker.
 
 ---
 

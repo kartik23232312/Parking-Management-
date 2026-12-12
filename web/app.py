@@ -322,19 +322,26 @@ class ParkSmartWebApp:
         if method == "GET" and path == "/api/dashboard":
             return self._api_dashboard(conn)
 
+        if method == "GET" and path == "/api/floors":
+            return _json_response(200, {"floors": CapacityService(conn).list_floors_with_stats()})
+
         if method == "GET" and path == "/api/slots":
             return self._api_list_slots(environ, conn)
 
         if method == "POST" and path == "/api/pricing/preview":
             return self._api_pricing_preview(environ, conn)
 
+        # Attendant-only vehicle entry & exit routes (Admin cannot perform entry/exit)
         if method == "POST" and path == "/api/parking/entry":
+            auth_service.require_attendant_only()
             return self._api_parking_entry(environ, conn, user)
 
         if method == "GET" and path == "/api/parking/active":
+            auth_service.require_attendant_only()
             return self._api_parking_active(environ, conn)
 
         if method == "POST" and path == "/api/parking/exit":
+            auth_service.require_attendant_only()
             return self._api_parking_exit(environ, conn, user)
 
         if method == "GET" and path == "/api/records":
@@ -342,6 +349,15 @@ class ParkSmartWebApp:
 
         if method == "GET" and path == "/api/records/export":
             return self._api_records_export(environ, conn)
+
+        m_rec_dl = re.fullmatch(r"/api/records/(\d+)/receipt/download", path)
+        if method == "GET" and m_rec_dl:
+            return self._api_record_receipt_download(int(m_rec_dl.group(1)), environ, conn)
+
+        m_rec_receipt = re.fullmatch(r"/api/records/(\d+)/receipt", path)
+        if method == "GET" and m_rec_receipt:
+            receipt = ParkingService(conn).get_receipt_for_record(int(m_rec_receipt.group(1)))
+            return _json_response(200, receipt)
 
         if method == "GET" and path == "/api/bugs":
             return self._api_bugs_list(environ, conn)
@@ -361,10 +377,32 @@ class ParkSmartWebApp:
         # Admin-only routes
         auth_service.require_admin()
 
+        if method == "POST" and path == "/api/floors":
+            return self._api_floor_create(environ, conn, user)
+
+        m_floor_update = re.fullmatch(r"/api/floors/(\d+)/update", path)
+        if method == "POST" and m_floor_update:
+            return self._api_floor_update(int(m_floor_update.group(1)), environ, conn, user)
+
+        m_floor_slots = re.fullmatch(r"/api/floors/(\d+)/slots", path)
+        if method == "POST" and m_floor_slots:
+            return self._api_floor_add_slots(int(m_floor_slots.group(1)), environ, conn, user)
+
         m_slot_price = re.fullmatch(r"/api/slots/([^/]+)/pricing", path)
         if method == "POST" and m_slot_price:
             slot_id = unquote(m_slot_price.group(1))
             return self._api_slot_pricing(slot_id, environ, conn, user)
+
+        m_slot_status = re.fullmatch(r"/api/slots/([^/]+)/status", path)
+        if method == "POST" and m_slot_status:
+            slot_id = unquote(m_slot_status.group(1))
+            return self._api_slot_status(slot_id, environ, conn, user)
+
+        if method == "GET" and path == "/api/billing-rules":
+            return _json_response(200, PricingService(conn).get_billing_rules())
+
+        if method == "POST" and path == "/api/billing-rules":
+            return self._api_billing_rules_update(environ, conn, user)
 
         if method == "GET" and path == "/api/pricing-history":
             slot_id = _parse_query(environ).get("slot_id")
@@ -403,7 +441,30 @@ class ParkSmartWebApp:
     # =========================================================================
     def _api_bootstrap(self, conn, auth_service: AuthService, user: Optional[User]):
         settings_repo = SettingsRepository(conn)
+        pricing_service = PricingService(conn)
         theme = settings_repo.get("theme", "dark")
+        billing_rules = pricing_service.get_billing_rules()
+        active_floors = [f for f in CapacityService(conn).list_floors_with_stats() if f.get("is_active")]
+        public_floors = [
+            {
+                "floor_code": f["floor_code"],
+                "floor_name": f["floor_name"],
+                "floor_number": f["floor_number"],
+                "total_slots": f["total_slots"],
+                "available_slots": f["available_slots"],
+                "occupied_slots": f["occupied_slots"],
+            }
+            for f in active_floors
+        ]
+        public_summary = {
+            "active_floors": len(public_floors),
+            "total_slots": sum(f["total_slots"] for f in public_floors),
+            "available_slots": sum(f["available_slots"] for f in public_floors),
+            "occupied_slots": sum(f["occupied_slots"] for f in public_floors),
+            "grace_period_minutes": billing_rules["grace_period_minutes"],
+            "minimum_charge": billing_rules["minimum_charge"],
+            "floors": public_floors,
+        }
         return _json_response(
             200,
             {
@@ -414,6 +475,12 @@ class ParkSmartWebApp:
                 "currency_symbol": CURRENCY_SYMBOL,
                 "slot_categories": SLOT_CATEGORIES,
                 "vehicle_types": VEHICLE_TYPES,
+                "vehicle_rates": pricing_service.get_all_vehicle_rates(),
+                "billing_rules": {
+                    "grace_period_minutes": billing_rules["grace_period_minutes"],
+                    "minimum_charge": billing_rules["minimum_charge"],
+                },
+                "public_summary": public_summary,
                 "theme": theme if theme in ("dark", "light") else "dark",
                 "is_first_run": auth_service.is_first_run(),
                 "user": serialize_user(user) if user else None,
@@ -494,12 +561,22 @@ class ParkSmartWebApp:
 
     def _api_list_slots(self, environ: dict, conn):
         query = _parse_query(environ)
+        floor_id_raw = query.get("floor_id", "All")
         cat_filter = query.get("category", "All")
         status_filter = query.get("status", "All")
+        floor_id_val = None
+        if floor_id_raw not in ("All", "", None):
+            try:
+                floor_id_val = int(floor_id_raw)
+            except ValueError:
+                floor_id_val = None
+
         slot_repo = SlotRepository(conn)
-        all_slots = slot_repo.list_all()
+        all_slots = slot_repo.list_all(floor_id=floor_id_val)
         counts = slot_repo.count_by_status()
-        capacity = CapacityService(conn).get_current_capacity()
+        cap_service = CapacityService(conn)
+        capacity = cap_service.get_current_capacity()
+        floors = cap_service.list_floors_with_stats()
 
         slots_out = []
         for s in all_slots:
@@ -513,6 +590,7 @@ class ParkSmartWebApp:
             200,
             {
                 "slots": slots_out,
+                "floors": floors,
                 "counts": counts,
                 "capacity": capacity,
             },
@@ -523,30 +601,110 @@ class ParkSmartWebApp:
         slot_id = str(data.get("slot_id", "")).strip()
         vehicle_type = str(data.get("vehicle_type", "Car")).strip()
         pricing = PricingService(conn)
-        base_rate = pricing.get_slot_rate(slot_id)
-        multiplier = pricing.get_vehicle_multiplier(vehicle_type)
+        if slot_id:
+            pricing.get_slot_rate(slot_id)  # Ensure slot exists
+        hourly_rate = pricing.get_vehicle_hourly_rate(vehicle_type)
         return _json_response(
             200,
             {
                 "slot_id": slot_id,
                 "vehicle_type": vehicle_type,
-                "base_rate": base_rate,
-                "multiplier": multiplier,
-                "effective_rate": round(base_rate * multiplier, 2),
+                "base_rate": hourly_rate,
+                "multiplier": 1.0,
+                "effective_rate": hourly_rate,
             },
         )
 
     def _api_slot_pricing(self, slot_id: str, environ: dict, conn, user: User):
         data = _read_json_body(environ)
-        PricingService(conn).update_slot_pricing(
+        if data.get("new_rate") is not None:
+            PricingService(conn).update_slot_pricing(
+                slot_id=slot_id,
+                new_rate=data.get("new_rate"),
+                category=data.get("category") or "General",
+                changed_by_user_id=user.user_id,
+                username=user.username,
+                reason=str(data.get("reason") or "Manual update by admin").strip(),
+            )
+        new_status = data.get("status")
+        if new_status:
+            cur_slot = SlotRepository(conn).get_by_id(slot_id)
+            if cur_slot and cur_slot.status != "Occupied" and new_status != cur_slot.status:
+                CapacityService(conn).update_slot_status(
+                    slot_id=slot_id,
+                    new_status=new_status,
+                    admin_user_id=user.user_id,
+                    username=user.username,
+                )
+        return _json_response(200, {"message": f"Slot {slot_id} updated."})
+
+    def _api_slot_status(self, slot_id: str, environ: dict, conn, user: User):
+        data = _read_json_body(environ)
+        res = CapacityService(conn).update_slot_status(
             slot_id=slot_id,
-            new_rate=data.get("new_rate"),
-            category=data.get("category", ""),
-            changed_by_user_id=user.user_id,
+            new_status=data.get("status", ""),
+            admin_user_id=user.user_id,
             username=user.username,
-            reason=str(data.get("reason") or "Manual update by admin").strip(),
         )
-        return _json_response(200, {"message": f"Slot {slot_id} pricing updated."})
+        return _json_response(200, res)
+
+    def _api_floor_create(self, environ: dict, conn, user: User):
+        data = _read_json_body(environ)
+        res = CapacityService(conn).add_floor(
+            floor_code=data.get("floor_code", ""),
+            floor_name=data.get("floor_name", ""),
+            floor_number=data.get("floor_number"),
+            initial_slots=data.get("initial_slots", 0),
+            category=data.get("category") or "General",
+            hourly_rate=data.get("hourly_rate"),
+            description=data.get("description"),
+            admin_user_id=user.user_id,
+            username=user.username,
+        )
+        return _json_response(
+            201,
+            {
+                "floor": asdict(res["floor"]),
+                "added_slot_ids": res["added_slot_ids"],
+                "message": res["message"],
+            },
+        )
+
+    def _api_floor_update(self, floor_id: int, environ: dict, conn, user: User):
+        data = _read_json_body(environ)
+        res = CapacityService(conn).update_floor(
+            floor_id=floor_id,
+            floor_name=data.get("floor_name", ""),
+            description=data.get("description"),
+            is_active=bool(data.get("is_active", True)),
+            admin_user_id=user.user_id,
+            username=user.username,
+        )
+        return _json_response(200, res)
+
+    def _api_floor_add_slots(self, floor_id: int, environ: dict, conn, user: User):
+        data = _read_json_body(environ)
+        res = CapacityService(conn).add_slots_to_floor(
+            floor_id=floor_id,
+            count=data.get("count"),
+            category=data.get("category") or "General",
+            hourly_rate=data.get("hourly_rate"),
+            admin_user_id=user.user_id,
+            username=user.username,
+        )
+        return _json_response(201, res)
+
+    def _api_billing_rules_update(self, environ: dict, conn, user: User):
+        data = _read_json_body(environ)
+        updated = PricingService(conn).update_billing_rules(
+            grace_period_minutes=data.get("grace_period_minutes"),
+            minimum_charge=data.get("minimum_charge"),
+            vehicle_rates=data.get("vehicle_rates"),
+            multipliers=data.get("multipliers"),
+            admin_user_id=user.user_id,
+            username=user.username,
+        )
+        return _json_response(200, {"rules": updated, "message": "Billing functions updated."})
 
     def _api_capacity(self, environ: dict, conn, user: User):
         data = _read_json_body(environ)
@@ -649,6 +807,21 @@ class ParkSmartWebApp:
             "parksmart_records.csv",
         )
 
+    def _api_record_receipt_download(self, record_id: int, environ: dict, conn):
+        query = _parse_query(environ)
+        auto_print = query.get("print") == "1"
+        parking = ParkingService(conn)
+        receipt = parking.get_receipt_for_record(record_id)
+        html_bytes = parking.generate_receipt_html(receipt, auto_print=auto_print).encode("utf-8")
+        disp = "inline" if auto_print else f'attachment; filename="{receipt["receipt_number"]}.html"'
+        headers = [
+            ("Content-Type", "text/html; charset=utf-8"),
+            ("Content-Disposition", disp),
+            ("Content-Length", str(len(html_bytes))),
+            ("Cache-Control", "no-store"),
+        ]
+        return 200, headers, html_bytes
+
     def _api_bugs_list(self, environ: dict, conn):
         query = _parse_query(environ)
         status_filter = query.get("status", "All")
@@ -735,6 +908,7 @@ class ParkSmartWebApp:
             for vtype, (cnt, color) in raw_dist.items()
         ]
         top_slots = report_service.get_most_used_slots(limit=8)
+        floor_utilization = report_service.get_floor_utilization()
         return _json_response(
             200,
             {
@@ -742,6 +916,7 @@ class ParkSmartWebApp:
                 "daily_trend": daily_trend,
                 "vehicle_distribution": vehicle_distribution,
                 "top_slots": top_slots,
+                "floor_utilization": floor_utilization,
             },
         )
 

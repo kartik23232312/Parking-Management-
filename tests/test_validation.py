@@ -23,18 +23,24 @@ class TestValidation(unittest.TestCase):
         self.assertEqual(validate_registration_number("mh12ab1234"), "MH12AB1234")
         self.assertEqual(validate_registration_number("  dl 01 cd 5678 "), "DL 01 CD 5678")
         self.assertEqual(validate_registration_number("KA-05-NB-9999"), "KA-05-NB-9999")
+        self.assertEqual(validate_registration_number("22bh1234ab"), "22BH1234AB")
 
     def test_invalid_registration_numbers(self):
-        with self.assertRaises(ValidationError):
-            validate_registration_number("")
-        with self.assertRaises(ValidationError):
-            validate_registration_number("   ")
-        with self.assertRaises(ValidationError):
-            validate_registration_number("ABC")  # too short
-        with self.assertRaises(ValidationError):
-            validate_registration_number("A" * 25)  # too long
-        with self.assertRaises(ValidationError):
-            validate_registration_number("MH12@#$1234")  # invalid symbols
+        invalid_samples = [
+            "",
+            "   ",
+            "ABC",          # too short
+            "123456",       # digits only
+            "ABCDEF",       # letters only
+            "UK33333",      # missing series letters & invalid digit block
+            "UKUKPKUK64",   # arbitrary alphanumeric string
+            "MH12AB12",     # incomplete digits
+            "A" * 25,       # too long
+            "MH12@#$1234",  # invalid symbols
+        ]
+        for sample in invalid_samples:
+            with self.assertRaises(ValidationError, msg=f"Should reject '{sample}'"):
+                validate_registration_number(sample)
 
     def test_vehicle_type_validation(self):
         self.assertEqual(validate_vehicle_type("car"), "Car")

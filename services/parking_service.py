@@ -8,12 +8,15 @@ Follows TQM Q09 (Reduce Bugs).
 
 import os
 import csv
+import html
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 from database.connection import get_connection
 from database.repositories import (
     ParkingRecordRepository,
     SlotRepository,
+    FloorRepository,
+    UserRepository,
     SettingsRepository,
     AuditRepository
 )
@@ -28,6 +31,7 @@ from utils.exceptions import (
     DuplicateVehicleError,
     SlotUnavailableError,
     ValidationError,
+    PermissionDeniedError,
     ParkSmartError
 )
 from utils.helpers import now_iso, parse_iso, calculate_duration_minutes, format_duration, format_currency
@@ -69,8 +73,16 @@ class ParkingService:
         clean_cust_name = customer_name.strip() if customer_name and customer_name.strip() else None
 
         conn = self._get_conn()
+        user_repo = UserRepository(conn)
+        actor = user_repo.get_by_id(user_id)
+        if actor and actor.is_admin:
+            raise PermissionDeniedError(
+                "Access denied: Administrators cannot perform vehicle entry operations."
+            )
+
         record_repo = ParkingRecordRepository(conn)
         slot_repo = SlotRepository(conn)
+        floor_repo = FloorRepository(conn)
         audit_repo = AuditRepository(conn)
 
         # 1. Check if vehicle is already actively parked
@@ -80,17 +92,20 @@ class ParkingService:
                 f"Vehicle '{clean_reg}' is already parked in slot '{active_rec.slot_id}' since {active_rec.entry_time}."
             )
 
-        # 2. Check slot status and availability
+        # 2. Check slot status and floor availability
         slot = slot_repo.get_by_id(slot_id)
         if not slot:
             raise SlotUnavailableError(f"Slot '{slot_id}' does not exist.")
+        floor = floor_repo.get_by_id(slot.floor_id)
+        if floor and not floor.is_active:
+            raise SlotUnavailableError(f"Slot '{slot_id}' is on inactive floor '{floor.floor_name}'.")
         if not slot.is_enabled:
             raise SlotUnavailableError(f"Slot '{slot_id}' is currently disabled or under maintenance.")
         if slot.status != "Available":
             raise SlotUnavailableError(f"Slot '{slot_id}' is currently '{slot.status}' and cannot be assigned.")
 
-        # 3. Snapshot the current base hourly rate of the slot
-        hourly_rate_snapshot = slot.base_hourly_rate
+        # 3. Snapshot the hourly rate strictly based on Vehicle Type
+        hourly_rate_snapshot = self.pricing_service.get_vehicle_hourly_rate(clean_type)
         entry_timestamp = now_iso()
 
         # 4. Create parking record in database
@@ -149,8 +164,8 @@ class ParkingService:
             raise ValidationError(f"Parking record #{record_id} not found.")
 
         duration_mins = calculate_duration_minutes(record.entry_time)
-        bill_data = self.pricing_service.calculate_bill(
-            base_hourly_rate=record.hourly_rate_applied,
+        bill_data = self.pricing_service.calculate_vehicle_bill(
+            hourly_rate=record.hourly_rate_applied,
             vehicle_type=record.vehicle_type,
             duration_minutes=duration_mins
         )
@@ -179,6 +194,12 @@ class ParkingService:
         5. Generates printable text receipt.
         """
         conn = self._get_conn()
+        actor = UserRepository(conn).get_by_id(user_id)
+        if actor and actor.is_admin:
+            raise PermissionDeniedError(
+                "Access denied: Administrators cannot perform vehicle exit operations."
+            )
+
         record_repo = ParkingRecordRepository(conn)
         slot_repo = SlotRepository(conn)
         audit_repo = AuditRepository(conn)
@@ -191,8 +212,8 @@ class ParkingService:
 
         exit_time = now_iso()
         duration_mins = calculate_duration_minutes(record.entry_time, exit_time)
-        bill = self.pricing_service.calculate_bill(
-            base_hourly_rate=record.hourly_rate_applied,
+        bill = self.pricing_service.calculate_vehicle_bill(
+            hourly_rate=record.hourly_rate_applied,
             vehicle_type=record.vehicle_type,
             duration_minutes=duration_mins
         )
@@ -224,28 +245,282 @@ class ParkingService:
         conn.commit()
         log_info("parking_service", "process_exit", f"Vehicle {record.vehicle_number} exited. Receipt: {receipt_number}")
 
-        # 4. Generate formatted text receipt
+        # 4. Build complete receipt payload (structured data, thermal text, and printable HTML)
+        updated_record = record_repo.get_by_id(record_id) or record
+        receipt_data = self.build_receipt_payload(
+            record=updated_record,
+            exit_time=exit_time,
+            duration_mins=duration_mins,
+            bill=bill,
+            receipt_number=receipt_number,
+            cashier_name=username,
+            payment_status=payment_status,
+        )
+        return receipt_data
+
+    def get_receipt_for_record(self, record_id: int) -> Dict[str, Any]:
+        """Reconstructs the complete receipt payload for a checked-out parking record."""
+        conn = self._get_conn()
+        record = ParkingRecordRepository(conn).get_by_id(record_id)
+        if not record:
+            raise ValidationError(f"Parking record #{record_id} not found.")
+        if record.is_currently_parked or not record.exit_time:
+            raise ValidationError("Vehicle has not exited yet. Receipt is generated upon checkout.")
+
+        duration_mins = (
+            record.total_duration_minutes
+            if record.total_duration_minutes is not None
+            else calculate_duration_minutes(record.entry_time, record.exit_time)
+        )
+        bill = self.pricing_service.calculate_vehicle_bill(
+            hourly_rate=record.hourly_rate_applied,
+            vehicle_type=record.vehicle_type,
+            duration_minutes=duration_mins,
+        )
+        # Preserve persisted total_amount snapshot if billing rules changed later
+        if record.total_amount is not None:
+            bill["total_amount"] = float(record.total_amount)
+        receipt_num = record.receipt_number or f"REC-{record.entry_time[:10].replace('-', '')}-{record.record_id:04d}"
+        cashier = record.exit_by_username or record.entry_by_username or "Cashier"
+
+        return self.build_receipt_payload(
+            record=record,
+            exit_time=record.exit_time,
+            duration_mins=duration_mins,
+            bill=bill,
+            receipt_number=receipt_num,
+            cashier_name=cashier,
+            payment_status=record.payment_status or "Paid",
+        )
+
+    def build_receipt_payload(
+        self,
+        record: ParkingRecord,
+        exit_time: str,
+        duration_mins: int,
+        bill: dict,
+        receipt_number: str,
+        cashier_name: str,
+        payment_status: str = "Paid",
+    ) -> Dict[str, Any]:
+        """Constructs structured receipt data, monospaced text, and printable HTML."""
         receipt_text = self._generate_receipt_text(
             record=record,
             exit_time=exit_time,
             duration_mins=duration_mins,
             bill=bill,
             receipt_number=receipt_number,
-            cashier_name=username
+            cashier_name=cashier_name,
         )
-
-        return {
+        payload = {
             "success": True,
-            "record_id": record_id,
+            "record_id": record.record_id,
+            "receipt_number": receipt_number,
             "vehicle_number": record.vehicle_number,
+            "vehicle_type": record.vehicle_type,
+            "floor_name": record.floor_name or "Building Parking",
             "slot_id": record.slot_id,
+            "customer_name": record.customer_name or "Walk-in Customer",
+            "customer_phone": record.customer_phone or "",
+            "entry_time": record.entry_time,
             "exit_time": exit_time,
             "duration_minutes": duration_mins,
             "duration_formatted": format_duration(duration_mins),
-            "total_amount": total_amount,
-            "receipt_number": receipt_number,
-            "receipt_text": receipt_text
+            "hourly_rate": float(record.hourly_rate_applied),
+            "chargeable_hours": int(bill["chargeable_hours"]),
+            "subtotal": float(bill["subtotal"]),
+            "is_grace_period": bool(bill["is_grace_period"]),
+            "billing_note": bill.get("billing_note", ""),
+            "total_amount": float(bill["total_amount"]),
+            "payment_status": payment_status,
+            "cashier_name": cashier_name,
+            "currency_symbol": CURRENCY_SYMBOL,
+            "receipt_text": receipt_text,
         }
+        payload["receipt_html"] = self.generate_receipt_html(payload)
+        return payload
+
+    @staticmethod
+    def _barcode_svg(code: str) -> str:
+        """Generates a crisp deterministic SVG barcode strip for the receipt."""
+        bars = []
+        x = 0
+        for idx, ch in enumerate(code):
+            val = ord(ch)
+            for bit in range(4):
+                w = 3 if ((val >> bit) & 1) or (idx % 3 == 0 and bit == 0) else 1.5
+                if bit % 2 == 0:
+                    bars.append(f'<rect x="{x:.1f}" y="0" width="{w:.1f}" height="38" fill="#0F172A"/>')
+                x += w + 1.8
+        total_w = max(180.0, x)
+        return (
+            f'<svg viewBox="0 0 {total_w:.0f} 38" width="220" height="38" '
+            f'style="display:block;margin:0 auto;" aria-label="Receipt Barcode">{"".join(bars)}</svg>'
+        )
+
+    def generate_receipt_html(self, receipt: Dict[str, Any], auto_print: bool = False) -> str:
+        """Generates a standalone printable official parking receipt HTML document."""
+        esc = html.escape
+        sym = esc(str(receipt.get("currency_symbol", CURRENCY_SYMBOL)))
+        status_upper = esc(str(receipt.get("payment_status", "PAID")).upper())
+        status_bg = "#D1FAE5" if status_upper == "PAID" else "#FEF3C7"
+        status_fg = "#065F46" if status_upper == "PAID" else "#92400E"
+        grace_row = (
+            '<div class="row"><span>Grace Period</span><span class="badge-grace">APPLIED (FREE)</span></div>'
+            if receipt.get("is_grace_period")
+            else ""
+        )
+        cust_row = (
+            f'<div class="row"><span>Customer</span><span>{esc(str(receipt["customer_name"]))}</span></div>'
+            if receipt.get("customer_name") and receipt["customer_name"] != "Walk-in Customer"
+            else ""
+        )
+        barcode_svg = self._barcode_svg(str(receipt.get("receipt_number", "PARKSMART")))
+        auto_print_js = "<script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 250); });</script>" if auto_print else ""
+
+        return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parking Receipt - {esc(str(receipt['receipt_number']))}</title>
+  <style>
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0;
+      padding: 24px 12px;
+      background: #E2E8F0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #0F172A;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }}
+    .actions-bar {{
+      display: flex;
+      gap: 10px;
+    }}
+    .act-btn {{
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #FFFFFF;
+      background: #2563EB;
+    }}
+    .act-btn.sec {{ background: #059669; }}
+    .ticket {{
+      width: 360px;
+      max-width: 100%;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 10px;
+      padding: 22px 20px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+    }}
+    .header {{ text-align: center; border-bottom: 2px dashed #CBD5E1; padding-bottom: 14px; margin-bottom: 14px; }}
+    .logo {{
+      width: 42px; height: 42px; border-radius: 10px; background: #1E3A8A; color: #FFFFFF;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 22px; margin-bottom: 6px;
+    }}
+    .brand {{ font-size: 18px; font-weight: 800; letter-spacing: 0.05em; }}
+    .sub {{ font-size: 11px; color: #475569; margin-top: 2px; }}
+    .title-pill {{
+      display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px;
+      background: #EFF6FF; color: #1E40AF; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+    }}
+    .section {{ border-bottom: 1.5px dashed #CBD5E1; padding-bottom: 10px; margin-bottom: 10px; }}
+    .row {{
+      display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+      font-size: 13px; padding: 3px 0;
+    }}
+    .row span:first-child {{ color: #475569; }}
+    .row span:last-child {{ font-weight: 600; text-align: right; }}
+    .plate {{ font-family: "Consolas", monospace; font-size: 15px; font-weight: 800 !important; letter-spacing: 0.04em; }}
+    .total-box {{
+      background: #F8FAFC; border: 1.5px solid #0F172A; border-radius: 8px;
+      padding: 12px 14px; margin: 12px 0;
+      display: flex; justify-content: space-between; align-items: center;
+    }}
+    .total-label {{ font-size: 13px; font-weight: 800; letter-spacing: 0.04em; }}
+    .total-val {{ font-size: 24px; font-weight: 900; color: #0F172A; }}
+    .stamp {{
+      display: inline-block; padding: 2px 10px; border-radius: 4px;
+      background: {status_bg}; color: {status_fg}; font-size: 11px; font-weight: 800;
+    }}
+    .badge-grace {{ background: #DBEAFE; color: #1E40AF; padding: 1px 6px; border-radius: 4px; font-size: 11px; }}
+    .barcode-wrap {{ text-align: center; margin-top: 14px; padding-top: 12px; border-top: 1.5px dashed #CBD5E1; }}
+    .barcode-code {{ font-family: "Consolas", monospace; font-size: 11px; color: #475569; margin-top: 4px; }}
+    .footer {{ text-align: center; font-size: 11px; color: #475569; margin-top: 12px; line-height: 1.5; }}
+    @media print {{
+      body {{ background: #FFFFFF; padding: 0; }}
+      .actions-bar {{ display: none !important; }}
+      .ticket {{ box-shadow: none; border: none; width: 100%; max-width: 80mm; margin: 0 auto; }}
+    }}
+  </style>
+</head>
+<body>
+  <div class="actions-bar">
+    <button class="act-btn" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+  <div class="ticket">
+    <div class="header">
+      <div class="logo">P</div>
+      <div class="brand">PARKSMART</div>
+      <div class="sub">Smart Multi-Floor Parking Management</div>
+      <div class="title-pill">OFFICIAL PARKING RECEIPT</div>
+    </div>
+
+    <div class="section">
+      <div class="row"><span>Receipt No</span><span style="font-family:Consolas,monospace;">{esc(str(receipt['receipt_number']))}</span></div>
+      <div class="row"><span>Issued At</span><span>{esc(str(receipt['exit_time']))}</span></div>
+      <div class="row"><span>Cashier</span><span>{esc(str(receipt['cashier_name']))}</span></div>
+      <div class="row"><span>Payment Status</span><span class="stamp">{status_upper}</span></div>
+    </div>
+
+    <div class="section">
+      <div class="row"><span>Vehicle No</span><span class="plate">{esc(str(receipt['vehicle_number']))}</span></div>
+      <div class="row"><span>Vehicle Type</span><span>{esc(str(receipt['vehicle_type']))}</span></div>
+      <div class="row"><span>Building Floor</span><span>{esc(str(receipt['floor_name']))}</span></div>
+      <div class="row"><span>Parking Slot</span><span>{esc(str(receipt['slot_id']))}</span></div>
+      {cust_row}
+    </div>
+
+    <div class="section">
+      <div class="row"><span>Check-In</span><span>{esc(str(receipt['entry_time']))}</span></div>
+      <div class="row"><span>Check-Out</span><span>{esc(str(receipt['exit_time']))}</span></div>
+      <div class="row"><span>Duration</span><span>{esc(str(receipt['duration_formatted']))} ({esc(str(receipt['duration_minutes']))} mins)</span></div>
+    </div>
+
+    <div class="section" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
+      <div class="row"><span>{esc(str(receipt['vehicle_type']))} Rate</span><span>{sym}{float(receipt['hourly_rate']):.2f}/hr</span></div>
+      <div class="row"><span>Hours Billed</span><span>{esc(str(receipt['chargeable_hours']))} hr(s)</span></div>
+      <div class="row"><span>Subtotal</span><span>{sym}{float(receipt['subtotal']):.2f}</span></div>
+      {grace_row}
+    </div>
+
+    <div class="total-box">
+      <span class="total-label">TOTAL {status_upper}</span>
+      <span class="total-val">{sym}{float(receipt['total_amount']):.2f}</span>
+    </div>
+
+    <div class="barcode-wrap">
+      {barcode_svg}
+      <div class="barcode-code">{esc(str(receipt['receipt_number']))}</div>
+    </div>
+
+    <div class="footer">
+      <strong>Thank you for parking with ParkSmart!</strong><br/>
+      Drive Safely &bull; Please retain receipt for verification
+    </div>
+  </div>
+  {auto_print_js}
+</body>
+</html>"""
 
     def _generate_receipt_text(
         self,
@@ -269,13 +544,13 @@ class ParkingService:
             divider,
             f"Vehicle No  : {record.vehicle_number}",
             f"Vehicle Type: {record.vehicle_type}",
+            f"Floor       : {record.floor_name or 'Building Parking'}",
             f"Slot Number : {record.slot_id}",
             f"Entry Time  : {record.entry_time}",
             f"Exit Time   : {exit_time}",
             f"Duration    : {format_duration(duration_mins)} ({duration_mins} mins)",
             divider,
-            f"Base Rate   : {CURRENCY_SYMBOL}{record.hourly_rate_applied:.2f}/hr",
-            f"Multiplier  : {bill['vehicle_multiplier']:.1f}x",
+            f"Vehicle Rate: {CURRENCY_SYMBOL}{record.hourly_rate_applied:.2f}/hr",
             f"Hours Billed: {bill['chargeable_hours']} hr(s)",
             f"Subtotal    : {CURRENCY_SYMBOL}{bill['subtotal']:.2f}",
         ]
@@ -311,6 +586,7 @@ class ParkingService:
 
         today_stats = record_repo.count_today_stats()
         recent_records = record_repo.list_records(limit=8)
+        floors = FloorRepository(conn).list_with_stats()
 
         return {
             "total_slots": total_slots,
@@ -322,7 +598,8 @@ class ParkingService:
             "entries_today": today_stats["entries_today"],
             "exits_today": today_stats["exits_today"],
             "revenue_today": today_stats["revenue_today"],
-            "recent_records": recent_records
+            "recent_records": recent_records,
+            "floors": floors,
         }
 
     # =========================================================================

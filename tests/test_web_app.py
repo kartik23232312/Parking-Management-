@@ -66,25 +66,33 @@ class TestWebApp(unittest.TestCase):
         st, _, html = self._call("GET", "/")
         self.assertEqual(st, 200)
         self.assertIn(b"ParkSmart", html)
+        self.assertIn(b"home-screen", html)
+        self.assertIn(b"home-signin-btn", html)
 
         st_css, _, css = self._call("GET", "/styles.css")
         self.assertEqual(st_css, 200)
         self.assertIn(b"--bg-primary", css)
+        self.assertIn(b".home-navbar", css)
 
         st_js, _, js = self._call("GET", "/app.js")
         self.assertEqual(st_js, 200)
         self.assertIn(b"/api/bootstrap", js)
+        self.assertIn(b"renderHomeScreen", js)
 
         st_health, _, health = self._call("GET", "/api/health")
         self.assertEqual(st_health, 200)
         self.assertEqual(health["status"], "ok")
 
     def test_first_run_setup_rbac_and_full_parking_flow(self):
-        # 1. Bootstrap reports first run
+        # 1. Bootstrap reports first run & safe public home summary
         st, _, boot = self._call("GET", "/api/bootstrap")
         self.assertEqual(st, 200)
         self.assertTrue(boot["is_first_run"])
         self.assertIsNone(boot["user"])
+        self.assertIn("public_summary", boot)
+        self.assertGreater(boot["public_summary"]["total_slots"], 0)
+        self.assertGreater(len(boot["public_summary"]["floors"]), 0)
+        self.assertIn("vehicle_rates", boot)
 
         # 2. Protected route rejects unauthenticated access
         st_unauth, _, _ = self._call("GET", "/api/dashboard")
@@ -134,7 +142,7 @@ class TestWebApp(unittest.TestCase):
         self.assertEqual(st_emp, 201)
         emp_id = emp_res["employee"]["user_id"]
 
-        # 6. Admin adjusts capacity & updates slot rate
+        # 6. Admin adjusts capacity, updates slot status, and sets vehicle-type pricing
         st_cap, _, cap_res = self._call(
             "POST",
             "/api/capacity",
@@ -144,13 +152,25 @@ class TestWebApp(unittest.TestCase):
         self.assertEqual(st_cap, 200)
         self.assertEqual(cap_res["new_capacity"], 22)
 
-        st_price, _, _ = self._call(
+        st_status, _, _ = self._call(
             "POST",
-            "/api/slots/P001/pricing",
+            "/api/slots/P001/status",
             cookie=admin_cookie,
-            body={"category": "VIP", "new_rate": 120.0, "reason": "VIP upgrade"},
+            body={"status": "Available"},
         )
-        self.assertEqual(st_price, 200)
+        self.assertEqual(st_status, 200)
+
+        st_rules, _, _ = self._call(
+            "POST",
+            "/api/billing-rules",
+            cookie=admin_cookie,
+            body={
+                "grace_period_minutes": 15,
+                "minimum_charge": 20.0,
+                "vehicle_rates": {"Car": 50.0, "Bike": 20.0},
+            },
+        )
+        self.assertEqual(st_rules, 200)
 
         # 7. Attendant logs in and checks RBAC boundaries
         st_login, att_headers, login_res = self._call(
@@ -171,7 +191,7 @@ class TestWebApp(unittest.TestCase):
         st_forbid_rep, _, _ = self._call("GET", "/api/reports", cookie=att_cookie)
         self.assertEqual(st_forbid_rep, 403)
 
-        # 8. Attendant registers entry, previews pricing, and checks out
+        # 8. Attendant previews vehicle-type pricing, registers entry, and checks out
         st_prev, _, prev_res = self._call(
             "POST",
             "/api/pricing/preview",
@@ -179,7 +199,16 @@ class TestWebApp(unittest.TestCase):
             body={"slot_id": "P001", "vehicle_type": "Car"},
         )
         self.assertEqual(st_prev, 200)
-        self.assertEqual(prev_res["effective_rate"], 120.0)
+        self.assertEqual(prev_res["effective_rate"], 50.0)
+
+        st_prev_bike, _, prev_bike_res = self._call(
+            "POST",
+            "/api/pricing/preview",
+            cookie=att_cookie,
+            body={"slot_id": "P001", "vehicle_type": "Bike"},
+        )
+        self.assertEqual(st_prev_bike, 200)
+        self.assertEqual(prev_bike_res["effective_rate"], 20.0)
 
         st_entry, _, entry_res = self._call(
             "POST",
@@ -220,6 +249,21 @@ class TestWebApp(unittest.TestCase):
         )
         self.assertEqual(st_exit, 200)
         self.assertIn("PARKSMART PARKING SYSTEM", exit_res["receipt_text"])
+        self.assertIn("OFFICIAL PARKING RECEIPT", exit_res["receipt_html"])
+
+        # Fetch historical receipt JSON & downloadable HTML receipt
+        st_rec_json, _, rec_json = self._call(
+            "GET", f"/api/records/{rec_id}/receipt", cookie=att_cookie
+        )
+        self.assertEqual(st_rec_json, 200)
+        self.assertEqual(rec_json["receipt_number"], exit_res["receipt_number"])
+
+        st_rec_dl, dl_headers, dl_body = self._call(
+            "GET", f"/api/records/{rec_id}/receipt/download", cookie=att_cookie
+        )
+        self.assertEqual(st_rec_dl, 200)
+        self.assertIn(b"OFFICIAL PARKING RECEIPT", dl_body)
+        self.assertTrue(any("attachment" in v and ".html" in v for _, v in dl_headers))
 
         # 9. Bug tracker create + update + CSV exports
         st_bug, _, bug_res = self._call(

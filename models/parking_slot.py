@@ -16,6 +16,9 @@ class ParkingSlot:
     status: str = "Available"
     is_enabled: bool = True
     updated_at: Optional[str] = None
+    floor_id: int = 1
+    floor_code: Optional[str] = None
+    floor_name: Optional[str] = None
 
     @property
     def is_available(self) -> bool:

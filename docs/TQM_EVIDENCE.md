@@ -13,8 +13,8 @@ In fulfillment of course **BBAT104**, the assigned quality goal is **Q09 — Red
 Rather than treating testing as an afterthought, ParkSmart adopted a proactive **Poka-Yoke (Mistake-Proofing)** and **Zero Defects (Philip Crosby)** approach across all system layers.
 
 ```
-Total Defects Detected & Resolved During Iteration: 8
-Total Automated Tests Passing: 63 / 63
+Total Defects Detected & Resolved During Iteration: 11
+Total Automated Tests Passing: 66 / 66
 Test Pass Rate: 100.0%
 Defect Escape Rate to Release: 0.0%
 Database Integrity Violations Allowed: 0
@@ -51,14 +51,17 @@ In accordance with TQM standards, defects were captured in real-time and tracked
 | **BUG-006** | `auth_service` | Risk of administrator lockout if sole admin account was deactivated | Critical | Missing cardinality check on remaining active administrators | Added rule: Cannot deactivate account if `count_active_admins() <= 1` | **PASSED** |
 | **BUG-007** | `parking_service` | Duplicate vehicle entering twice while actively parked | High | Missing check on active vehicles with `exit_time IS NULL` | Added unique check in `register_entry()` raising `DuplicateVehicleError` | **PASSED** |
 | **BUG-008** | `ui/vector_chart` | Matplotlib compilation failure on Python 3.14 on Windows | Medium | Matplotlib lacked binary wheels for Python 3.14, requiring MSVC compiler | Replaced with native Canvas vector chart components with zero dependencies | **PASSED** |
+| **BUG-009** | `ui/components/toast` | `TclError` geometry manager conflict (`pack` inside `grid` view) | High | `Toast` called `.pack()` inside grid-managed views | Rewrote `Toast` to use `.place()` overlay with `pack`/`grid` compatibility overrides | **PASSED** |
+| **BUG-010** | `ui/main_window` & `slots_view` | Light mode sidebar labels invisible & Edit Slot Save button clipped | Medium | `gray80` text tuple too light on white; `380x380` modal clipped bottom button | Set dark text `("#111827", "#E5E7EB")` and expanded dialog to `420x500` | **PASSED** |
+| **BUG-011** | `tests/test_reports` | Date-hardcoded fixtures (`2026-10-31`) failed revenue tests on later dates | Medium | Hardcoded October date instead of current date for `today_revenue` assertions | Replaced static date string with `datetime.now().strftime("%Y-%m-%d")` | **PASSED** |
 
 ---
 
 ## 4. TQM Quantitative Metrics Summary
 
-- **Total Test Cases Executed**: 63
-- **Test Pass Rate**: 100% (63 / 63 passing)
+- **Total Test Cases Executed**: 66
+- **Test Pass Rate**: 100% (66 / 66 passing)
 - **Defect Mean Time to Repair (MTTR)**: Under 5 minutes per detected issue
-- **Code Coverage across Service Layer**: 100% of business logic paths covered
+- **Code Coverage across Service & Web API Layers**: All core workflows verified
 - **Defect Re-occurrence Rate**: 0% (regression testing automated via `unittest discover tests`)
 

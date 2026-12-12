@@ -24,12 +24,17 @@ class TestPricingService(unittest.TestCase):
         self.conn.close()
 
     def test_slot_rate_lookup(self):
-        # Default seeded P001 is Standard ₹30, P019 is VIP ₹100
-        rate_std = self.pricing.get_slot_rate("P001")
-        self.assertEqual(rate_std, 30.00)
+        # All parking bays share uniform base rate; pricing varies strictly by vehicle type
+        rate_p001 = self.pricing.get_slot_rate("P001")
+        self.assertEqual(rate_p001, 30.00)
 
-        rate_vip = self.pricing.get_slot_rate("P019")
-        self.assertEqual(rate_vip, 100.00)
+        rate_p019 = self.pricing.get_slot_rate("P019")
+        self.assertEqual(rate_p019, 30.00)
+
+        self.assertEqual(self.pricing.get_vehicle_hourly_rate("Car"), 30.00)
+        self.assertEqual(self.pricing.get_vehicle_hourly_rate("Bike"), 15.00)
+        self.assertEqual(self.pricing.get_vehicle_hourly_rate("Scooter"), 15.00)
+        self.assertEqual(self.pricing.get_vehicle_hourly_rate("Other"), 45.00)
 
         with self.assertRaises(SlotUnavailableError):
             self.pricing.get_slot_rate("NON_EXISTENT")
@@ -112,11 +117,11 @@ class TestPricingService(unittest.TestCase):
         admin_id = user_repo.create("pricing_admin", pwd_hash, salt, "Price Admin", 1)
         self.conn.commit()
 
-        # Update P001 from 30 to 45 (Premium)
+        # Update P001 rate & audit log
         self.pricing.update_slot_pricing(
             slot_id="P001",
             new_rate=45.0,
-            category="Premium",
+            category="General",
             changed_by_user_id=admin_id,
             username="pricing_admin",
             reason="Special zone upgrade"

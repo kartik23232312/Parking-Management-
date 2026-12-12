@@ -10,10 +10,12 @@ import sqlite3
 from config.settings import (
     DEFAULT_CAPACITY,
     DEFAULT_HOURLY_RATE,
+    DEFAULT_SLOT_CATEGORY,
     GRACE_PERIOD_MINUTES,
     MINIMUM_PARKING_FEE,
     SLOT_ID_PREFIX,
     SLOT_CATEGORIES,
+    VEHICLE_HOURLY_RATES,
     VEHICLE_TYPES
 )
 from utils.helpers import now_iso
@@ -48,22 +50,35 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TEXT NOT NULL
 );
 
--- 4. Parking Slots
+-- 4. Building Floors (Multi-Floor Parking Support)
+CREATE TABLE IF NOT EXISTS floors (
+    floor_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    floor_code TEXT UNIQUE NOT NULL,
+    floor_name TEXT UNIQUE NOT NULL,
+    floor_number INTEGER UNIQUE NOT NULL,
+    description TEXT,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0, 1)),
+    created_at TEXT NOT NULL
+);
+
+-- 5. Parking Slots (Uniform parking bays across floors)
 CREATE TABLE IF NOT EXISTS parking_slots (
     slot_id TEXT PRIMARY KEY,
     slot_number INTEGER UNIQUE NOT NULL,
-    category TEXT NOT NULL DEFAULT 'Standard' CHECK(category IN ('Standard', 'Premium', 'VIP', 'Disabled/EV')),
+    floor_id INTEGER NOT NULL DEFAULT 1 REFERENCES floors(floor_id) ON DELETE RESTRICT,
+    category TEXT NOT NULL DEFAULT 'General' CHECK(category IN ('General', 'Standard')),
     base_hourly_rate REAL NOT NULL CHECK(base_hourly_rate >= 0.0),
     status TEXT NOT NULL DEFAULT 'Available' CHECK(status IN ('Available', 'Occupied', 'Reserved', 'Maintenance')),
     is_enabled INTEGER NOT NULL DEFAULT 1 CHECK(is_enabled IN (0, 1)),
     updated_at TEXT NOT NULL
 );
 
--- 5. Vehicle Pricing Policies
+-- 6. Vehicle Pricing Policies (Price based on Vehicle Type)
 CREATE TABLE IF NOT EXISTS pricing_policies (
     policy_id INTEGER PRIMARY KEY AUTOINCREMENT,
     policy_name TEXT NOT NULL,
     vehicle_type TEXT UNIQUE NOT NULL,
+    hourly_rate REAL NOT NULL DEFAULT 30.0 CHECK(hourly_rate >= 0.0),
     multiplier REAL NOT NULL DEFAULT 1.0 CHECK(multiplier >= 0.0),
     is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0, 1))
 );
@@ -198,46 +213,49 @@ def _seed_initial_data(cursor: sqlite3.Cursor):
         ("minimum_charge", str(MINIMUM_PARKING_FEE), "Minimum chargeable parking fee"),
         ("currency_symbol", "₹", "Display currency symbol"),
         ("theme", "dark", "Selected appearance mode: dark or light"),
-        ("pricing_mode", "slot_and_type", "Pricing calculation rule mode")
+        ("pricing_mode", "vehicle_type_only", "Pricing calculation based strictly on vehicle type")
     ]
     cursor.executemany(
         "INSERT OR IGNORE INTO system_settings (setting_key, setting_value, description, updated_at) VALUES (?, ?, ?, ?);",
         [(k, v, d, now) for k, v, d in settings]
     )
 
-    # 3. Seed Vehicle Pricing Multipliers
+    # 3. Seed Vehicle Type Hourly Rates & Multipliers
     for vtype, mult in VEHICLE_TYPES.items():
+        vrate = VEHICLE_HOURLY_RATES.get(vtype, round(DEFAULT_HOURLY_RATE * mult, 2))
         cursor.execute(
-            """INSERT OR IGNORE INTO pricing_policies (policy_name, vehicle_type, multiplier, is_active)
-               VALUES (?, ?, ?, 1);""",
-            (f"{vtype} Standard Policy", vtype, mult)
+            """INSERT OR IGNORE INTO pricing_policies (policy_name, vehicle_type, hourly_rate, multiplier, is_active)
+               VALUES (?, ?, ?, ?, 1);""",
+            (f"{vtype} Vehicle Rate", vtype, vrate, mult)
         )
 
-    # 4. Seed Initial Parking Slots (P001 to P020)
+    # 4. Seed Initial Building Floors (Ground Floor & First Floor)
+    floors_seed = [
+        (1, "G", "Ground Floor (G)", 0, "Main Ground Level Parking", 1, now),
+        (2, "L1", "First Floor (L1)", 1, "Upper Level Parking Bays", 1, now),
+    ]
+    cursor.executemany(
+        """INSERT OR IGNORE INTO floors
+           (floor_id, floor_code, floor_name, floor_number, description, is_active, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?);""",
+        floors_seed
+    )
+
+    # 5. Seed Initial Parking Slots (P001 to P020 across Ground & First Floors, uniform bay type)
     cursor.execute("SELECT COUNT(*) FROM parking_slots;")
     slot_count = cursor.fetchone()[0]
     if slot_count == 0:
         slots_data = []
         for i in range(1, DEFAULT_CAPACITY + 1):
             slot_id = f"{SLOT_ID_PREFIX}{i:03d}"
-            
-            # Tier categorization
-            if i <= 14:
-                category = "Standard"
-                rate = SLOT_CATEGORIES["Standard"]
-            elif i <= 18:
-                category = "Premium"
-                rate = SLOT_CATEGORIES["Premium"]
-            else:
-                category = "VIP"
-                rate = SLOT_CATEGORIES["VIP"]
-                
-            slots_data.append((slot_id, i, category, rate, "Available", 1, now))
+            floor_id = 1 if i <= 10 else 2
+            slots_data.append((slot_id, i, floor_id, DEFAULT_SLOT_CATEGORY, DEFAULT_HOURLY_RATE, "Available", 1, now))
 
         cursor.executemany(
             """INSERT INTO parking_slots 
-               (slot_id, slot_number, category, base_hourly_rate, status, is_enabled, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?);""",
+               (slot_id, slot_number, floor_id, category, base_hourly_rate, status, is_enabled, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?);""",
             slots_data
         )
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_slots_floor ON parking_slots(floor_id);")
 

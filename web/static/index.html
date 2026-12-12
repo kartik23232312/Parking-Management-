@@ -10,16 +10,221 @@
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <!-- PUBLIC WEBSITE HOME SCREEN -->
+  <div id="home-screen" class="home-screen hidden">
+    <header class="home-navbar">
+      <div class="home-navbar-inner">
+        <a href="#home-top" class="home-brand" aria-label="ParkSmart Home">
+          <div class="brand-badge">P</div>
+          <div>
+            <div class="brand-name">ParkSmart</div>
+            <div id="home-brand-sub" class="brand-meta">Multi-Floor Parking Hub</div>
+          </div>
+        </a>
+
+        <nav class="home-nav-links" aria-label="Website Sections">
+          <a href="#home-availability" class="home-nav-link">Availability</a>
+          <a href="#home-rates" class="home-nav-link">Rates</a>
+          <a href="#home-portals" class="home-nav-link">Portals</a>
+          <a href="#home-features" class="home-nav-link">Features</a>
+        </nav>
+
+        <div class="home-nav-right">
+          <button id="home-theme-toggle" class="btn btn-secondary btn-sm" type="button">☀️ Light</button>
+          <button id="home-signin-btn" class="btn btn-primary btn-sm home-signin-btn" type="button">Sign In →</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="home-top" class="home-main">
+      <!-- HERO SECTION -->
+      <section class="home-hero">
+        <div class="home-container home-hero-grid">
+          <div class="home-hero-copy">
+            <span class="home-eyebrow">🏢 Multi-Floor Smart Parking Management</span>
+            <h1 class="home-hero-title">Effortless Multi-Floor Parking Operations, Billing &amp; Control</h1>
+            <p class="home-hero-subtitle">
+              Real-time bay availability across floors, strict RTO &amp; Bharat BH plate verification,
+              transparent vehicle-type hourly pricing, and instant printable/downloadable official receipts.
+            </p>
+            <div class="home-hero-actions">
+              <button id="hero-signin-btn" class="btn btn-primary btn-lg" type="button">Sign In to System →</button>
+              <a href="#home-availability" class="btn btn-secondary btn-lg">Check Live Availability</a>
+            </div>
+            <div class="home-trust-row">
+              <span>✔ Multi-Floor Monitoring</span>
+              <span>✔ Vehicle-Type Billing</span>
+              <span>✔ Instant Digital &amp; Print Receipts</span>
+            </div>
+          </div>
+
+          <div class="hero-status-card card">
+            <div class="hero-status-head">
+              <div>
+                <div class="hero-status-label">LIVE FACILITY STATUS</div>
+                <h2 class="hero-status-title">Real-Time Occupancy</h2>
+              </div>
+              <span class="db-status-pill"><span class="dot-green"></span>Online</span>
+            </div>
+
+            <div class="hero-status-metrics">
+              <div class="hero-metric-box hero-metric-green">
+                <div class="hero-metric-num" id="home-avail-count">—</div>
+                <div class="hero-metric-lbl">Available Slots</div>
+              </div>
+              <div class="hero-metric-box">
+                <div class="hero-metric-num" id="home-total-count">—</div>
+                <div class="hero-metric-lbl">Total Capacity</div>
+              </div>
+              <div class="hero-metric-box">
+                <div class="hero-metric-num" id="home-floors-count">—</div>
+                <div class="hero-metric-lbl">Active Floors</div>
+              </div>
+              <div class="hero-metric-box hero-metric-red">
+                <div class="hero-metric-num" id="home-occ-count">—</div>
+                <div class="hero-metric-lbl">Currently Parked</div>
+              </div>
+            </div>
+
+            <div class="hero-grace-note" id="home-grace-note">
+              Loading current billing rules and floor counts...
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LIVE FLOOR AVAILABILITY -->
+      <section id="home-availability" class="home-section">
+        <div class="home-container">
+          <div class="home-section-head">
+            <div>
+              <h2>🏢 Live Multi-Floor Availability</h2>
+              <p class="muted">Real-time parking slot status across active building levels.</p>
+            </div>
+          </div>
+          <div id="home-floors-grid" class="home-floors-grid">
+            <!-- Populated dynamically from /api/bootstrap -->
+          </div>
+        </div>
+      </section>
+
+      <!-- TRANSPARENT VEHICLE-TYPE RATES -->
+      <section id="home-rates" class="home-section home-section-alt">
+        <div class="home-container">
+          <div class="home-section-head">
+            <div>
+              <h2>💳 Transparent Vehicle-Type Pricing</h2>
+              <p id="home-pricing-subtitle" class="muted">Uniform bays across all floors — rates apply strictly by vehicle type.</p>
+            </div>
+          </div>
+          <div id="home-rates-grid" class="home-rates-grid">
+            <!-- Populated dynamically from /api/bootstrap -->
+          </div>
+        </div>
+      </section>
+
+      <!-- PORTAL ACCESS FOR ADMIN & USER / ATTENDANT -->
+      <section id="home-portals" class="home-section">
+        <div class="home-container">
+          <div class="home-section-head">
+            <div>
+              <h2>🔐 System Access Portals</h2>
+              <p class="muted">Select your workspace or use the Sign In button in the top-right corner to enter ParkSmart.</p>
+            </div>
+          </div>
+
+          <div class="home-portals-grid">
+            <div class="card home-portal-card">
+              <div class="portal-card-badge badge-green">ATTENDANT / USER PORTAL</div>
+              <h3>🚗 Gate &amp; Cashier Operations</h3>
+              <p class="muted">Built for parking attendants and operational staff handling daily traffic at entry and exit gates.</p>
+              <ul class="portal-list">
+                <li>Register vehicle entries with strict RTO / BH plate checks</li>
+                <li>Process checkouts with automated Decimal hourly billing</li>
+                <li>Generate, print, or download PNG/HTML official receipts</li>
+                <li>Inspect live floor slot maps and parking records</li>
+              </ul>
+              <button id="portal-user-signin-btn" class="btn btn-success btn-block" type="button">Sign In as Staff / User →</button>
+            </div>
+
+            <div class="card home-portal-card">
+              <div class="portal-card-badge badge-blue">ADMINISTRATOR PORTAL</div>
+              <h3>🛡️ Building &amp; Operations Control</h3>
+              <p class="muted">Dedicated management workspace for system administrators overseeing facility configuration and analytics.</p>
+              <ul class="portal-list">
+                <li>Add extra building floors and expand/retire parking slots</li>
+                <li>Configure vehicle-type hourly tariffs, grace periods &amp; minimum fees</li>
+                <li>Provision staff accounts, reset passwords &amp; view revenue analytics</li>
+                <li>Review TQM Q09 defect logs and export compliance reports</li>
+              </ul>
+              <button id="portal-admin-signin-btn" class="btn btn-primary btn-block" type="button">Sign In as Administrator →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CORE FEATURES -->
+      <section id="home-features" class="home-section home-section-alt">
+        <div class="home-container">
+          <div class="home-section-head">
+            <div>
+              <h2>✨ Engineered for Zero Defects</h2>
+              <p class="muted">Powered by ACID SQLite transactions, Decimal precision billing, and strict separation of duties.</p>
+            </div>
+          </div>
+          <div class="home-features-grid">
+            <div class="card home-feature-card">
+              <div class="feature-icon">🧾</div>
+              <h4>Official Receipts</h4>
+              <p class="muted">Print directly or download crisp PNG &amp; HTML itemized parking receipts anytime.</p>
+            </div>
+            <div class="card home-feature-card">
+              <div class="feature-icon">🔍</div>
+              <h4>Poka-Yoke Validation</h4>
+              <p class="muted">Enforces valid RTO/BH vehicle numbers and blocks duplicate active entries.</p>
+            </div>
+            <div class="card home-feature-card">
+              <div class="feature-icon">⚖️</div>
+              <h4>Role Separation</h4>
+              <p class="muted">Admins manage floors, rates &amp; users; Attendants operate gate entries &amp; billing.</p>
+            </div>
+            <div class="card home-feature-card">
+              <div class="feature-icon">📊</div>
+              <h4>TQM Q09 Ready</h4>
+              <p class="muted">Built-in bug tracker, audit logs, and CSV export for operational transparency.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="home-footer">
+      <div class="home-container home-footer-inner">
+        <div>
+          <strong>ParkSmart</strong> — Smart Multi-Floor Parking Management System
+          <div class="muted" id="home-footer-meta">Web Edition • TQM Q09 — Reduce Bugs</div>
+        </div>
+        <div class="home-footer-links">
+          <a href="#home-availability">Availability</a>
+          <a href="#home-rates">Rates</a>
+          <button id="footer-signin-btn" class="btn btn-primary btn-sm" type="button">Sign In</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
   <!-- AUTHENTICATION / FIRST-RUN SETUP SCREEN -->
   <div id="auth-screen" class="auth-screen hidden">
     <div class="auth-topbar">
+      <button id="auth-back-home" class="btn btn-secondary btn-sm" type="button">← Back to Home</button>
       <button id="auth-theme-toggle" class="btn btn-ghost btn-sm" type="button">☀️ Light</button>
     </div>
     <div class="auth-card">
       <div class="auth-header">
         <div class="brand-badge-lg">P</div>
-        <h1 id="auth-title">ParkSmart</h1>
+        <h1 id="auth-title">ParkSmart Sign In</h1>
         <p id="auth-subtitle" class="muted">Smart Parking Management System • TQM Q09 — Reduce Bugs</p>
+        <div id="auth-portal-badge" class="auth-portal-badge hidden"></div>
       </div>
 
       <!-- Login Form -->
@@ -99,6 +304,7 @@
         </div>
 
         <div class="topbar-right">
+          <button id="app-home-btn" class="btn btn-secondary btn-sm" type="button" title="View Website Home">🏠 Home</button>
           <button id="theme-toggle-btn" class="btn btn-secondary btn-sm" type="button">☀️ Light</button>
           <button id="user-profile-btn" class="user-pill" type="button" title="Click to change password">
             <span id="user-display-name">User</span>
@@ -127,7 +333,10 @@
         <!-- VIEW 6: EMPLOYEES (ADMIN) -->
         <section id="view-employees" class="view hidden"></section>
 
-        <!-- VIEW 7: BUG TRACKER (Q09) -->
+        <!-- VIEW 7: BILLING FUNCTIONS (ADMIN) -->
+        <section id="view-billing_rules" class="view hidden"></section>
+
+        <!-- VIEW 8: BUG TRACKER (Q09) -->
         <section id="view-bug_tracker" class="view hidden"></section>
 
         <!-- VIEW 8: REPORTS & ANALYTICS (ADMIN) -->
