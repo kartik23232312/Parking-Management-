@@ -25,6 +25,8 @@
 | **F-12** | Web Layer | `web/session.py` & `web/app.py` | `resolve_authenticated_user()` | Deactivated user or forged cookie accesses Admin API | Unauthorized capacity/pricing/staff edits | Trusting unsigned cookies or stale role state | 9 | 4 | 4 | **144** | HMAC-SHA256 `HttpOnly` cookies + live DB `is_active` check & `AuthService` RBAC. | 9 | 1 | 1 | **9** | 93.8% |
 | **F-13** | Web Layer | `web/app.py` | `_handle_static()` | Path traversal exposing DB or config files | Source or SQLite file leak over HTTP | Unchecked static URL path joining | 9 | 3 | 5 | **135** | Whitelisted static files + `Path.resolve()` containment check inside `web/static`. | 9 | 1 | 1 | **9** | 93.3% |
 | **F-14** | QA & Reports | `services/report_service.py` & `tests/` | `get_daily_revenue_trend()` | Date-hardcoded tests failing / unsafe DOM output | False test failures or web XSS on inputs | Static `2026-10-31` fixture & raw HTML strings | 6 | 4 | 4 | **96** | Dynamic `datetime.now()` test dates + `escapeHtml()` across all browser templates. | 6 | 1 | 1 | **6** | 93.8% |
+| **F-15** | Database | `database/migrations.py` | `migrate_v4_repair_fk()` | Legacy FK pointing to dropped `parking_slots_legacy_v2` | `no such table` error on vehicle entry | SQLite rename during `v2`/`v3` altered child FK reference | 9 | 4 | 5 | **180** | Added `v4` migration repairing stale FKs on `parking_records` safely. | 9 | 1 | 1 | **9** | 95.0% |
+| **F-16** | Services | `services/parking_service.py` & `validators.py` | `register_entry()` / `validate_plate()` | Admin performs gate check-in or invalid plates stored | Duty-separation breach & corrupt plate data | Missing attendant-only guard & permissive plate check | 8 | 5 | 4 | **160** | Enforced `require_attendant_only()` (HTTP 403) & strict RTO/BH regex. | 8 | 1 | 1 | **8** | 95.0% |
 
 ---
 
@@ -32,13 +34,13 @@
 
 | Architecture Layer | Failure Modes | Total Initial RPN | Avg Initial RPN | Avg Revised RPN | Layer Risk Reduction |
 |---|:---:|:---:|:---:|:---:|:---:|
-| **Services** (`services/`) | 5 | 891 | 178.2 | 9.4 | **94.7%** |
+| **Services** (`services/`) | 6 | 1051 | 175.2 | 9.2 | **94.8%** |
 | **Security** (`utils/`) | 2 | 232 | 116.0 | 8.5 | **92.7%** |
-| **Database** (`database/`) | 2 | 220 | 110.0 | 11.5 | **89.5%** |
-| **Desktop UI** (`ui/`) | 2 | 300 | 150.0 | 5.5 | **96.3%** |
+| **Database** (`database/`) | 3 | 400 | 133.3 | 10.7 | **92.0%** |
+| **Desktop UI** (`ui/` historical Review 2) | 2 | 300 | 150.0 | 5.5 | **96.3%** |
 | **Web Layer** (`web/`) | 2 | 279 | 139.5 | 9.0 | **93.5%** |
 | **QA & Reports** (`services/report_service.py`, `tests/`) | 1 | 96 | 96.0 | 6.0 | **93.8%** |
-| **OVERALL SYSTEM** | **14** | **2018** | **144.1** | **8.7** | **94.0%** |
+| **OVERALL SYSTEM** | **16** | **2358** | **147.4** | **8.7** | **94.1%** |
 
 ---
 
@@ -47,12 +49,12 @@
 ```mermaid
 xychart-beta
     title "Module-Mapped FMEA RPN Before vs After Corrective Action (TQM Q09)"
-    x-axis ["F-01", "F-02", "F-03", "F-04", "F-05", "F-06", "F-07", "F-08", "F-09", "F-10", "F-11", "F-12", "F-13", "F-14"]
+    x-axis ["F-01", "F-02", "F-03", "F-04", "F-05", "F-06", "F-07", "F-08", "F-09", "F-10", "F-11", "F-12", "F-13", "F-14", "F-15", "F-16"]
     y-axis "Risk Priority Number (RPN)" 0 --> 260
-    bar [240, 180, 168, 168, 135, 120, 112, 112, 108, 180, 120, 144, 135, 96]
-    line [16, 9, 6, 7, 9, 10, 7, 14, 9, 6, 5, 9, 9, 6]
+    bar [240, 180, 168, 168, 135, 120, 112, 112, 108, 180, 120, 144, 135, 96, 180, 160]
+    line [16, 9, 6, 7, 9, 10, 7, 14, 9, 6, 5, 9, 9, 6, 9, 8]
 ```
 
 ### Key Takeaways
-1. **Average RPN reduced by 94.0%** (from **144.1** down to **8.7** across 14 failure modes spanning every module in the project).
-2. **All Critical & High Risks Eliminated**: Every post-mitigation RPN is $\le 16$, verified continuously by the 65-test automated `unittest` regression suite.
+1. **Average RPN reduced by 94.1%** (from **147.4** down to **8.7** across 16 failure modes spanning every module in the project).
+2. **All Critical & High Risks Eliminated**: Every post-mitigation RPN is $\le 16$, verified continuously by the 71-test automated `unittest` regression suite.

@@ -22,57 +22,115 @@ OUT_DIR = BASE_DIR / "docs" / "tqm_deliverables"
 def build_stakeholder_workbook(out_path: Path):
     wb = WorkbookBuilder()
 
-    # --- Sheet 1: Stakeholder Register ---
+    # --- Sheet 1: Stakeholder Register (Each Stakeholder Listed Multiple Times with One VoC Column) ---
     s1 = SheetSpec(name="Stakeholder Register", freeze_row=5)
     s1.set_banner(
-        "ParkSmart — Stakeholder Analysis & Engagement Register",
-        "Course: BBAT104 (Total Quality Management) | Quality Goal: Q09 — Reduce Bugs | Reviews 3 & 4",
+        "ParkSmart — Stakeholder Analysis & Multi-VoC Register",
+        "Course: BBAT104 (Total Quality Management) | Quality Goal: Q09 — Reduce Bugs | Each Stakeholder Listed Multiple Times with Distinct VoCs",
         12,
     )
 
     headers = [
         "ID", "Stakeholder Group", "Category", "Role in ParkSmart",
-        "Key Needs & Expectations (VoC)", "Influence (1-5)", "Interest (1-5)",
+        "Voice of Customer (VoC)", "Influence (1-5)", "Interest (1-5)",
         "Power x Interest", "Engagement Strategy", "Primary Project Modules",
         "Communication Cadence", "Owner",
     ]
-    widths = [10, 26, 15, 24, 38, 13, 13, 15, 19, 28, 22, 16]
-    s1.row_heights[4] = 30
+    widths = [10, 27, 14, 24, 46, 13, 13, 15, 19, 28, 24, 17]
+    s1.row_heights[4] = 32
     for c, (h, w) in enumerate(zip(headers, widths), start=1):
         s1.set(4, c, h, style="header")
         s1.col_widths[c] = w
 
     stakeholders = [
-        ("STK-01", "Vehicle Drivers / Customers", "External", "End-users parking vehicles",
-         "Fast check-in/out, exact billing with zero rounding errors, 15-min grace period, clear receipt.",
-         3, 5, "entry_view, exit_view, web/app.py", "Digital & printed thermal receipt", "Facility Attendant"),
-        ("STK-02", "Parking Attendants", "Internal", "Frontline entry & billing operators",
-         "Intuitive UI, instant vehicle/slot lookup, zero app crashes, clear Light/Dark readability.",
-         4, 5, "entry, exit, slots, records, bug_tracker", "Daily shift handoff & in-app toasts", "Admin Lead"),
-        ("STK-03", "Facility Owner / Admin", "Internal", "System & tariff administrator",
-         "Dynamic slot capacity (1-500), custom slot pricing, staff RBAC, real-time revenue analytics.",
-         5, 5, "capacity, pricing, employees, reports", "Weekly executive KPI & CSV reports", "Project Lead"),
+        # STK-01 Vehicle Drivers / Customers (3 rows with different VoCs & parameters)
+        ("STK-01", "Vehicle Drivers / Customers", "External", "End-users parking across floors",
+         "I need fair hourly charges based only on vehicle type with zero decimal rounding errors.",
+         3, 5, "services/pricing_service.py", "Digital & printed fee breakdown", "Facility Attendant"),
+        ("STK-01", "Vehicle Drivers / Customers", "External", "End-users parking across floors",
+         "I need a free 15-minute pickup/drop-off grace period and live floor availability before entering.",
+         3, 5, "web/static/index.html, app.py", "Home Screen floor availability", "Facility Attendant"),
+        ("STK-01", "Vehicle Drivers / Customers", "External", "End-users parking across floors",
+         "I need an official itemized receipt that I can print or download directly (PDF / PNG / HTML).",
+         3, 5, "web/static/app.js, parking_service", "Printable / PNG / HTML receipt", "Facility Attendant"),
+
+        # STK-02 Parking Attendants / Staff (3 rows)
+        ("STK-02", "Parking Attendants / Staff", "Internal", "Frontline gate & billing operators",
+         "I need strict RTO/BH registration plate checks and duplicate-entry blocking to prevent gate mistakes.",
+         4, 5, "utils/validators.py, parking_service", "Real-time validation toast alerts", "Admin Lead"),
+        ("STK-02", "Parking Attendants / Staff", "Internal", "Frontline gate & billing operators",
+         "I need a Sign In option in the top-right corner of the website home screen to reach gate controls fast.",
+         4, 5, "web/static/index.html, app.js", "Website Home top-right Sign In", "Admin Lead"),
+        ("STK-02", "Parking Attendants / Staff", "Internal", "Frontline gate & billing operators",
+         "I need clear Light/Dark readability and floor-wise bay selection without UI errors or crashes.",
+         4, 5, "web/static/styles.css, slots grid", "Daily shift handoff & Q09 bug log", "Admin Lead"),
+
+        # STK-03 Facility Owner / Admin (3 rows)
+        ("STK-03", "Facility Owner / Admin", "Internal", "Building, slot & tariff administrator",
+         "I need to add extra building floors and add/retire uniform General parking slots safely.",
+         5, 5, "services/capacity_service.py, floors", "Weekly capacity & floor summary", "Project Lead"),
+        ("STK-03", "Facility Owner / Admin", "Internal", "Building, slot & tariff administrator",
+         "I need strict separation of duties blocking Admin from vehicle entry/exit operations (HTTP 403).",
+         5, 5, "services/auth_service.py, web/app.py", "RBAC policy & audit event trail", "Project Lead"),
+        ("STK-03", "Facility Owner / Admin", "Internal", "Building, slot & tariff administrator",
+         "I need configurable vehicle-type tariffs, grace rules, staff onboarding & sole-admin lockout guard.",
+         5, 5, "pricing_service, employee_service", "Monthly executive KPI & CSV reports", "Project Lead"),
+
+        # STK-04 Finance & Audit Team (2 rows)
         ("STK-04", "Finance & Audit Team", "Internal", "Revenue reconciliation & audit",
-         "Decimal precision, immutable historical rate snapshots, tamper-proof audit logs, CSV exports.",
-         4, 4, "pricing_service, report_service, audit_logs", "Monthly audit & financial CSV export", "Facility Owner"),
-        ("STK-05", "Engineering Team", "Internal", "System architecture & maintenance",
-         "Clean layered separation, zero external build failures, shared services for Desktop & Web.",
-         5, 5, "services/, database/, ui/, web/", "GitHub commits, PR reviews, CI checks", "Tech Lead"),
+         "I need historical receipts to permanently keep the entry rate snapshot even if tariffs rise later.",
+         4, 4, "database/schema.py, parking_records", "Immutable entry rate snapshot", "Facility Owner"),
+        ("STK-04", "Finance & Audit Team", "Internal", "Revenue reconciliation & audit",
+         "I need daily revenue trends, per-floor financial totals, audit logs & 1-click CSV exports.",
+         4, 4, "services/report_service.py, audit_logs", "Monthly audit & CSV reconciliation", "Facility Owner"),
+
+        # STK-05 Engineering Team (2 rows)
+        ("STK-05", "Engineering Team", "Internal", "Website architecture & maintenance",
+         "I need a pure-Python WSGI website with HTML/CSS/JS SPA and zero desktop GUI or C-compile failures.",
+         5, 5, "web/app.py, web_app.py, wsgi.py", "GitHub commits & PR code reviews", "Tech Lead"),
+        ("STK-05", "Engineering Team", "Internal", "Website architecture & maintenance",
+         "I need safe SQLite schema migrations (v1-v4) repairing legacy FKs without breaking live data.",
+         5, 5, "database/migrations.py, connection.py", "Automated migration & FK test suite", "Tech Lead"),
+
+        # STK-06 QA & TQM Review Lead Q09 (2 rows)
         ("STK-06", "QA & TQM Review Lead (Q09)", "Internal", "Defect prevention & verification",
-         "100% automated unittest pass rate, structured Q09 Bug Tracker, FMEA RPN reduction.",
-         5, 5, "tests/, bug_service, docs/FMEA.md", "Per-release regression & PDCA log", "QA Lead"),
+         "I need 100% automated regression tests passing across isolated temporary databases before release.",
+         5, 5, "tests/test_*.py (12 test suites)", "Per-release regression sign-off", "QA Lead"),
+        ("STK-06", "QA & TQM Review Lead (Q09)", "Internal", "Defect prevention & verification",
+         "I need a persistent Q09 Bug Tracker and Module-Process FMEA showing measurable RPN reduction.",
+         5, 5, "services/bug_service.py, docs/FMEA.md", "Weekly PDCA & FMEA RPN review", "QA Lead"),
+
+        # STK-07 Course Instructor / Review Panel (2 rows)
         ("STK-07", "Course Instructor / Review Panel", "Academic", "BBAT104 TQM evaluators",
-         "Working GitHub repo, Review 1-4 corrections incorporated, Stakeholder, FMEA & HOQ artifacts.",
-         5, 5, "All modules, docs/, docs/tqm_deliverables/", "Project Reviews 1, 2, 3 & 4 demos", "Student Team"),
+         "I need all Review 1-4 corrections reflected in a working GitHub repo, Stakeholder, FMEA & HOQ Excel sheets.",
+         5, 5, "docs/, docs/tqm_deliverables/*.xlsx", "Reviews 1, 2, 3 & 4 presentations", "Student Team"),
+        ("STK-07", "Course Instructor / Review Panel", "Academic", "BBAT104 TQM evaluators",
+         "I need an updated .ppt presentation and direct website links for all TQM deliverables.",
+         5, 5, "docs/ParkSmart_Presentation_Updated.ppt", "GitHub repo & presentation review", "Student Team"),
+
+        # STK-08 Cloud Hosting Providers (2 rows)
         ("STK-08", "Cloud Hosting Providers", "External", "Render / Railway / PythonAnywhere",
-         "Standard WSGI interface, health check endpoint, minimal web dependencies, configurable DB path.",
-         3, 3, "wsgi.py, Procfile, render.yaml, Dockerfile", "Health check (/api/health) & deploy logs", "DevOps Owner"),
+         "I need a standard WSGI entry point, GET /api/health probe (200 OK) & non-blocking WAL SQLite mode.",
+         3, 3, "wsgi.py, web/app.py, connection.py", "Automated /api/health uptime probe", "DevOps Owner"),
+        ("STK-08", "Cloud Hosting Providers", "External", "Render / Railway / PythonAnywhere",
+         "I need PORT, HOST & PARKSMART_DB_PATH environment support with Render, Railway & Docker manifests.",
+         3, 3, "Procfile, render.yaml, Dockerfile", "Cloud build & volume persistence logs", "DevOps Owner"),
+
+        # STK-09 Tax & Municipal Regulators (2 rows)
         ("STK-09", "Tax & Municipal Regulators", "Regulatory", "Compliance & receipt verification",
-         "Sequential receipt IDs, INR currency accuracy, retained historical transaction logs.",
-         4, 2, "parking_records, slot_pricing_history", "On-demand CSV & SQLite archive export", "Facility Owner"),
-        ("STK-10", "Disabled / EV Drivers", "External", "Specialized parking users",
-         "Dedicated Disabled/EV slot category with custom tariff and clear availability filtering.",
-         2, 4, "slots_view, parking_slots, web slots grid", "Category filter & slot signage", "Facility Attendant"),
+         "I need sequential unique receipt IDs and exact INR currency formatting retained in permanent logs.",
+         4, 2, "services/parking_service.py, records", "On-demand CSV & SQLite archive", "Facility Owner"),
+        ("STK-09", "Tax & Municipal Regulators", "Regulatory", "Compliance & receipt verification",
+         "I need retired parking slots to be soft-disabled (is_enabled=0) so old tax/parking records stay intact.",
+         4, 2, "services/capacity_service.py, slots", "Audit trail & historical records CSV", "Facility Owner"),
+
+        # STK-10 Disabled / EV Drivers (2 rows)
+        ("STK-10", "Disabled / EV Drivers", "External", "Accessible & priority parking users",
+         "I need live open-bay counts per floor displayed clearly on the public website Home Screen.",
+         2, 4, "web/static/index.html, web/app.py", "Live Home floor availability cards", "Facility Attendant"),
+        ("STK-10", "Disabled / EV Drivers", "External", "Accessible & priority parking users",
+         "I need unambiguous floor/slot numbering and Available/Occupied/Reserved status badges in the grid.",
+         2, 4, "web/static/styles.css, slots grid", "Color-coded bay grid & signage", "Facility Attendant"),
     ]
 
     for idx, row in enumerate(stakeholders, start=5):
@@ -89,7 +147,7 @@ def build_stakeholder_workbook(out_path: Path):
         else:
             quad, q_style = "Monitor", stc
 
-        s1.row_heights[idx] = 36
+        s1.row_heights[idx] = 38
         s1.set(idx, 1, sid, style="body_bold_center")
         s1.set(idx, 2, grp, style="body_bold" if idx % 2 == 1 else "odd_bold")
         s1.set(idx, 3, cat, style=stc)
@@ -107,45 +165,63 @@ def build_stakeholder_workbook(out_path: Path):
         s1.set(idx, 11, comm, style=st)
         s1.set(idx, 12, own, style=stc)
 
+    n_stk_rows = len(stakeholders)
+    stk_end_row = 4 + n_stk_rows
+    stk_sum_row = stk_end_row + 1
+
     # Summary row
-    s1.row_heights[16] = 24
-    s1.set(16, 1, "SUMMARY", style="section")
-    s1.set(16, 2, "Total Stakeholders:", style="kpi_label")
-    s1.set(16, 3, "", style="num_bold", formula="COUNTA(A5:A14)", cached=10)
-    s1.set(16, 5, "Averages / High-Priority Count:", style="kpi_label")
-    s1.set(16, 6, "", style="num_bold", formula="AVERAGE(F5:F14)", cached=round(sum(r[5] for r in stakeholders) / 10, 1))
-    s1.set(16, 7, "", style="num_bold", formula="AVERAGE(G5:G14)", cached=round(sum(r[6] for r in stakeholders) / 10, 1))
-    s1.set(16, 8, "", style="num_bold", formula="AVERAGE(H5:H14)", cached=round(sum(r[5] * r[6] for r in stakeholders) / 10, 1))
-    s1.set(16, 9, "", style="kpi_val", formula='COUNTIF(I5:I14,"Manage Closely")&" Manage Closely"', cached="5 Manage Closely")
+    s1.row_heights[stk_sum_row] = 26
+    s1.set(stk_sum_row, 1, "SUMMARY", style="section")
+    s1.set(stk_sum_row, 2, "Total Multi-VoC Entries:", style="kpi_label")
+    s1.set(stk_sum_row, 3, "", style="num_bold", formula=f"COUNTA(A5:A{stk_end_row})", cached=n_stk_rows)
+    s1.set(stk_sum_row, 5, "10 Unique Stakeholders Listed Across Multiple VoC Rows (Avg):", style="kpi_label")
+    s1.set(stk_sum_row, 6, "", style="num_bold", formula=f"AVERAGE(F5:F{stk_end_row})", cached=round(sum(r[5] for r in stakeholders) / n_stk_rows, 1))
+    s1.set(stk_sum_row, 7, "", style="num_bold", formula=f"AVERAGE(G5:G{stk_end_row})", cached=round(sum(r[6] for r in stakeholders) / n_stk_rows, 1))
+    s1.set(stk_sum_row, 8, "", style="num_bold", formula=f"AVERAGE(H5:H{stk_end_row})", cached=round(sum(r[5] * r[6] for r in stakeholders) / n_stk_rows, 1))
+    mc_count = sum(1 for r in stakeholders if r[5] >= 4 and r[6] >= 4)
+    s1.set(stk_sum_row, 9, "", style="kpi_val", formula=f'COUNTIF(I5:I{stk_end_row},"Manage Closely")&" Manage Closely"', cached=f"{mc_count} Manage Closely")
 
     # --- Sheet 2: VoC to CTQ Mapping ---
     s2 = SheetSpec(name="VoC to CTQ Mapping", freeze_row=5)
     s2.set_banner(
         "ParkSmart — Voice of Customer (VoC) to Critical-To-Quality (CTQ) Mapping",
-        "Translating Stakeholder Requirements into Measurable Engineering Specifications (TQM Q09)",
+        "All 23 Multi-Row Stakeholder VoC Statements Mapped to CTQ Specifications (TQM Q09)",
         7,
     )
     h2 = ["Stakeholder ID", "Stakeholder Group", "Voice of Customer (Need)", "Quality Driver", "CTQ Target Specification", "Achieved Level", "Verification Source"]
-    w2 = [15, 25, 34, 24, 30, 20, 32]
+    w2 = [15, 27, 42, 24, 32, 22, 32]
     s2.row_heights[4] = 28
     for c, (h, w) in enumerate(zip(h2, w2), start=1):
         s2.set(4, c, h, style="header")
         s2.col_widths[c] = w
 
     voc_rows = [
-        ("STK-01", "Vehicle Drivers", "Zero overcharging or rounding glitches", "Billing Precision", "0.00 INR Decimal variance", "0.00 INR variance", "tests/test_pricing.py (Decimal)"),
-        ("STK-01", "Vehicle Drivers", "Free short pickup/drop-off grace window", "Fair Tariff Rules", "100% grace enforcement <= 15m", "100% enforced", "services/pricing_service.py"),
-        ("STK-02", "Parking Attendants", "No duplicate vehicle entries or crashes", "System Reliability", "0 duplicate active vehicles", "0 allowed (409/Error)", "tests/test_parking.py"),
-        ("STK-02", "Parking Attendants", "Readable Light/Dark UI & full modals", "Usability & Ergonomics", "WCAG contrast & zero clipped buttons", "Verified desktop + web", "ui/main_window.py, ui/slots_view.py"),
-        ("STK-03", "Facility Owner / Admin", "Flexible capacity without losing history", "Data Preservation", "0 lost receipts on capacity shrink", "100% preserved (is_enabled=0)", "tests/test_capacity.py"),
-        ("STK-03", "Facility Owner / Admin", "Prevent accidental admin lockout", "High Availability", "0 sole-admin deactivation lockouts", "100% blocked", "tests/test_employee.py"),
-        ("STK-04", "Finance & Audit Team", "Past receipts unchanged when rates rise", "Audit Integrity", "0% mutation of historic receipts", "Rate snapshot per entry", "database/schema.py"),
-        ("STK-05", "Engineering Team", "Access project as live website", "Web Deployability", "Zero-dependency WSGI + cloud configs", "Live WSGI + Render/Docker", "web/app.py, wsgi.py, render.yaml"),
-        ("STK-06", "QA & Review Lead", "Zero escaped defects in release", "Defect Prevention (Q09)", "100% automated regression pass rate", "65 / 65 passing (100%)", "tests/test_*.py (12 suites)"),
-        ("STK-08", "Cloud Hosting Providers", "Reliable health checks & concurrency", "Production Readiness", "/api/health 200 OK & WAL mode", "Verified HTTP 200 & WAL", "tests/test_web_app.py"),
+        ("STK-01", "Vehicle Drivers / Customers", "Fair vehicle-type tariff with zero rounding errors", "Billing Precision", "0.00 INR variance via Vehicle Type", "0.00 INR variance", "tests/test_pricing.py (Decimal)"),
+        ("STK-01", "Vehicle Drivers / Customers", "15-min free grace period & open floor visibility", "Fair Tariff & Signage", "100% <= 15m grace + live Home floors", "100% enforced + Home SVG", "pricing_service & /api/bootstrap"),
+        ("STK-01", "Vehicle Drivers / Customers", "Printable / downloadable official receipt", "Customer Transparency", "1-click Print/PDF, PNG & HTML receipt", "Print + PNG + HTML live", "web/static/app.js + parking_service"),
+        ("STK-02", "Parking Attendants / Staff", "Block invalid/arbitrary plates & duplicate entries", "System Reliability", "100% RTO/BH regex & 0 dupes (409)", "Regex + HTTP 409 enforced", "tests/test_validation.py & test_parking"),
+        ("STK-02", "Parking Attendants / Staff", "Top-right Sign In on Home Screen reaching gate UI", "Website Navigation", "Browser Home -> Top-Right Sign In", "Verified Home + Sign In", "web/static/index.html & test_web_app"),
+        ("STK-02", "Parking Attendants / Staff", "Clear Light/Dark UI & floor-grouped slot picking", "Usability & Ergonomics", "WCAG contrast & floor slot filters", "Verified Dark/Light + Floor UI", "web/static/styles.css & app.js"),
+        ("STK-03", "Facility Owner / Admin", "Add extra building floors & manage uniform slots", "Facility Scalability", "Unlimited floors + 0 occupied deletes", "GF/F1 + extra floors live", "tests/test_multi_floor_and_rbac.py"),
+        ("STK-03", "Facility Owner / Admin", "Block Admin from performing gate entry/exit ops", "Separation of Duties", "0 Admin entry/exit bypasses allowed", "HTTP 403 + Service guard", "tests/test_multi_floor_and_rbac.py"),
+        ("STK-03", "Facility Owner / Admin", "Configure vehicle tariffs & prevent admin lockout", "Account Continuity", "0 sole-admin lockouts + audited rates", "100% protected", "tests/test_employee.py & test_pricing"),
+        ("STK-04", "Finance & Audit Team", "Historic receipts keep original entry rate snapshot", "Audit Integrity", "0% mutation of historic receipts", "Snapshot saved per entry", "database/schema.py"),
+        ("STK-04", "Finance & Audit Team", "Daily revenue trends, floor totals & CSV exports", "Reconciliation Ready", "100% accurate UTF-8 CSV exports", "Live Reports + CSV API", "tests/test_reports.py"),
+        ("STK-05", "Engineering Team", "Website-only deployment without desktop C-deps", "Web Portability", "Zero external C/desktop build deps", "Pure WSGI + stdlib SQLite", "requirements.txt & web/app.py"),
+        ("STK-05", "Engineering Team", "Safe schema migrations (v1-v4) repairing FKs", "Schema Integrity", "0 broken FKs across legacy upgrades", "v4 FK repair verified", "tests/test_multi_floor_and_rbac.py"),
+        ("STK-06", "QA & TQM Review Lead (Q09)", "100% automated regression pass rate across suites", "Defect Prevention", "All isolated DB unit/API tests pass", "71 / 71 passing (100%)", "tests/test_*.py (12 suites)"),
+        ("STK-06", "QA & TQM Review Lead (Q09)", "Q09 Bug Tracker & 16-mode FMEA RPN reduction", "Risk Reduction (Q09)", "All revised FMEA RPNs <= 16", "147.4 -> 8.7 (94.1% drop)", "docs/FMEA.md & bug_service"),
+        ("STK-07", "Course Instructor / Review Panel", "Review 1-4 updates + Stakeholder, FMEA & HOQ Excel", "Academic Compliance", "Valid formula .xlsx + 20-slide .ppt", "All 4 deliverables verified", "docs/ & docs/tqm_deliverables/"),
+        ("STK-07", "Course Instructor / Review Panel", "Working GitHub repo & updated .ppt presentation", "Submission Access", "GitHub sync + verified 20-slide .ppt", "Synced locally + verified", "docs/ParkSmart_Presentation_Updated.ppt"),
+        ("STK-08", "Cloud Hosting Providers", "Standard /api/health endpoint & SQLite WAL mode", "Production Stability", "HTTP 200 /api/health + WAL 15s lock", "Verified WSGI + WAL mode", "web/app.py & database/connection.py"),
+        ("STK-08", "Cloud Hosting Providers", "PORT, HOST & PARKSMART_DB_PATH cloud config", "Cloud Portability", "Render, Railway & Docker configs", "Procfile, render.yaml, Docker", "wsgi.py & WEB_DEPLOYMENT_GUIDE.md"),
+        ("STK-09", "Tax & Municipal Regulators", "Sequential unique receipt IDs & INR accuracy", "Receipt Compliance", "0 duplicate/missing receipt IDs", "Unique REC-YYYYMMDD-NNNN", "services/parking_service.py"),
+        ("STK-09", "Tax & Municipal Regulators", "Preserve historic rows when retiring old slots", "Record Retention", "0% deleted historic billing rows", "Soft-retire is_enabled = 0", "tests/test_capacity.py"),
+        ("STK-10", "Disabled / EV Drivers", "Live open-bay counts per floor on Home Screen", "Floor Signage", "Public Home shows live floor counts", "Home SVG + Floor cards", "web/app.py::_api_bootstrap"),
+        ("STK-10", "Disabled / EV Drivers", "Clear bay numbers & status badges in slot grid", "Wayfinding Clarity", "High-contrast color + text badges", "Verified Light & Dark badges", "web/static/styles.css & app.js"),
     ]
     for idx, row in enumerate(voc_rows, start=5):
-        s2.row_heights[idx] = 28
+        s2.row_heights[idx] = 30
         for c, val in enumerate(row, start=1):
             st = "body_bold_center" if c == 1 else ("risk_low" if c == 6 else ("body" if idx % 2 == 1 else "odd"))
             s2.set(idx, c, val, style=st)
@@ -191,8 +267,12 @@ def build_stakeholder_workbook(out_path: Path):
          "65/65 tests passing", "Completed"),
         ("Review 3 & 4", "Provide Stakeholder Excel Sheet, Module FMEA Excel (RPN), & House of Quality",
          "docs/tqm_deliverables/*.xlsx, docs/HOUSE_OF_QUALITY.md",
-         "Created formula-driven Excel workbooks for Stakeholders, 14-item Module-Process FMEA, and 10x10 QFD House of Quality.",
-         "Verified & committed to GitHub", "Completed"),
+         "Created formula-driven Excel workbooks for all 10 Stakeholders, 16-item Module-Process FMEA, and 10x10 QFD House of Quality.",
+         "Verified & updated (.xlsx)", "Completed"),
+        ("Review 3 & 4", "Upgrade to Website-Only Multi-Floor System, Strict RBAC, RTO/BH Plates & Receipts",
+         "database/migrations.py (v2-v4), services/, utils/validators.py, web/",
+         "Added multi-floor building support, uniform slots, vehicle-type pricing, strict Admin vs Attendant 403 RBAC, RTO/BH regex, Print/PNG/HTML receipts & Home Screen + top-right Sign In.",
+         "71/71 tests + live HTTP 200", "Completed"),
     ]
     for idx, row in enumerate(review_rows, start=5):
         s3.row_heights[idx] = 36
@@ -346,6 +426,22 @@ def build_fmea_workbook(out_path: Path):
          "Parameterized test dates with datetime.now() and enforced escapeHtml() across all dynamic web templates.",
          "tests/test_reports.py + web/static/app.js",
          6, 1, 1),
+        ("F-15", "Database", "database/migrations.py", "migrate_v4_repair_fk()",
+         "Legacy FK pointing to dropped main.parking_slots_legacy_v2 blocks entry INSERT",
+         "Attendant receives 'no such table: main.parking_slots_legacy_v2' on entry",
+         "SQLite table rename during v2/v3 altered child FK reference without rebuilding table",
+         9, 4, 5,
+         "Implemented v4 migration detecting stale FK references and safely rebuilding parking_records pointing to parking_slots.",
+         "test_multi_floor_and_rbac.py",
+         9, 1, 1),
+        ("F-16", "Services", "services/parking_service.py & validators.py", "register_entry() / validate_plate()",
+         "Admin performs gate check-in OR invalid/arbitrary vehicle number stored",
+         "Duty-separation breach & malformed plate records blocking traffic audit",
+         "Missing service-level attendant guard and permissive plate length check",
+         8, 5, 4,
+         "Enforced AuthService.require_attendant_only() (HTTP 403 for Admin) and strict RTO / Bharat BH regex validation.",
+         "test_multi_floor_and_rbac.py + test_validation.py",
+         8, 1, 1),
     ]
 
     for idx, item in enumerate(fmea_items, start=5):
@@ -383,21 +479,24 @@ def build_fmea_workbook(out_path: Path):
         s1.set(idx, 18, "", style="risk_low", formula=f"O{idx}*P{idx}*Q{idx}", cached=rrpn)
         s1.set(idx, 19, "", style="pct_bold", formula=f"IF(K{idx}>0,(K{idx}-R{idx})/K{idx},0)", cached=round(red_pct, 4))
 
-    avg_irpn = sum(i[7] * i[8] * i[9] for i in fmea_items) / len(fmea_items)
-    avg_rrpn = sum(i[12] * i[13] * i[14] for i in fmea_items) / len(fmea_items)
+    n_fmea = len(fmea_items)
+    end_row = 4 + n_fmea
+    sum_row = end_row + 1
+    avg_irpn = sum(i[7] * i[8] * i[9] for i in fmea_items) / n_fmea
+    avg_rrpn = sum(i[12] * i[13] * i[14] for i in fmea_items) / n_fmea
 
-    s1.row_heights[19] = 26
-    s1.set(19, 1, "TOTAL / AVG", style="section")
-    s1.set(19, 5, "14 Failure Modes Mapped Across 6 System Layers", style="kpi_label")
-    s1.set(19, 8, "", style="num_bold", formula="AVERAGE(H5:H18)", cached=round(sum(i[7] for i in fmea_items) / 14, 1))
-    s1.set(19, 9, "", style="num_bold", formula="AVERAGE(I5:I18)", cached=round(sum(i[8] for i in fmea_items) / 14, 1))
-    s1.set(19, 10, "", style="num_bold", formula="AVERAGE(J5:J18)", cached=round(sum(i[9] for i in fmea_items) / 14, 1))
-    s1.set(19, 11, "", style="num_bold", formula="AVERAGE(K5:K18)", cached=round(avg_irpn, 1))
-    s1.set(19, 15, "", style="num_bold", formula="AVERAGE(O5:O18)", cached=round(sum(i[12] for i in fmea_items) / 14, 1))
-    s1.set(19, 16, "", style="num_bold", formula="AVERAGE(P5:P18)", cached=round(sum(i[13] for i in fmea_items) / 14, 1))
-    s1.set(19, 17, "", style="num_bold", formula="AVERAGE(Q5:Q18)", cached=round(sum(i[14] for i in fmea_items) / 14, 1))
-    s1.set(19, 18, "", style="num_bold", formula="AVERAGE(R5:R18)", cached=round(avg_rrpn, 1))
-    s1.set(19, 19, "", style="pct_bold", formula="(K19-R19)/K19", cached=round((avg_irpn - avg_rrpn) / avg_irpn, 4))
+    s1.row_heights[sum_row] = 26
+    s1.set(sum_row, 1, "TOTAL / AVG", style="section")
+    s1.set(sum_row, 5, f"{n_fmea} Failure Modes Mapped Across 6 System Layers", style="kpi_label")
+    s1.set(sum_row, 8, "", style="num_bold", formula=f"AVERAGE(H5:H{end_row})", cached=round(sum(i[7] for i in fmea_items) / n_fmea, 1))
+    s1.set(sum_row, 9, "", style="num_bold", formula=f"AVERAGE(I5:I{end_row})", cached=round(sum(i[8] for i in fmea_items) / n_fmea, 1))
+    s1.set(sum_row, 10, "", style="num_bold", formula=f"AVERAGE(J5:J{end_row})", cached=round(sum(i[9] for i in fmea_items) / n_fmea, 1))
+    s1.set(sum_row, 11, "", style="num_bold", formula=f"AVERAGE(K5:K{end_row})", cached=round(avg_irpn, 1))
+    s1.set(sum_row, 15, "", style="num_bold", formula=f"AVERAGE(O5:O{end_row})", cached=round(sum(i[12] for i in fmea_items) / n_fmea, 1))
+    s1.set(sum_row, 16, "", style="num_bold", formula=f"AVERAGE(P5:P{end_row})", cached=round(sum(i[13] for i in fmea_items) / n_fmea, 1))
+    s1.set(sum_row, 17, "", style="num_bold", formula=f"AVERAGE(Q5:Q{end_row})", cached=round(sum(i[14] for i in fmea_items) / n_fmea, 1))
+    s1.set(sum_row, 18, "", style="num_bold", formula=f"AVERAGE(R5:R{end_row})", cached=round(avg_rrpn, 1))
+    s1.set(sum_row, 19, "", style="pct_bold", formula=f"(K{sum_row}-R{sum_row})/K{sum_row}", cached=round((avg_irpn - avg_rrpn) / avg_irpn, 4))
 
     # --- Sheet 2: Module Risk Summary ---
     s2 = SheetSpec(name="Module Risk Summary", freeze_row=5)
@@ -424,18 +523,18 @@ def build_fmea_workbook(out_path: Path):
 
         s2.row_heights[idx] = 24
         s2.set(idx, 1, layer, style="body_bold")
-        s2.set(idx, 2, "", style="num", formula=f"COUNTIF('Module-Process FMEA'!$B$5:$B$18,A{idx})", cached=cnt)
-        s2.set(idx, 3, "", style="num", formula=f"SUMIF('Module-Process FMEA'!$B$5:$B$18,A{idx},'Module-Process FMEA'!$K$5:$K$18)", cached=tot_i)
-        s2.set(idx, 4, "", style="num", formula=f"AVERAGEIF('Module-Process FMEA'!$B$5:$B$18,A{idx},'Module-Process FMEA'!$K$5:$K$18)", cached=round(avg_i, 1))
-        s2.set(idx, 5, "", style="risk_low", formula=f"AVERAGEIF('Module-Process FMEA'!$B$5:$B$18,A{idx},'Module-Process FMEA'!$R$5:$R$18)", cached=round(avg_r, 1))
+        s2.set(idx, 2, "", style="num", formula=f"COUNTIF('Module-Process FMEA'!$B$5:$B${end_row},A{idx})", cached=cnt)
+        s2.set(idx, 3, "", style="num", formula=f"SUMIF('Module-Process FMEA'!$B$5:$B${end_row},A{idx},'Module-Process FMEA'!$K$5:$K${end_row})", cached=tot_i)
+        s2.set(idx, 4, "", style="num", formula=f"AVERAGEIF('Module-Process FMEA'!$B$5:$B${end_row},A{idx},'Module-Process FMEA'!$K$5:$K${end_row})", cached=round(avg_i, 1))
+        s2.set(idx, 5, "", style="risk_low", formula=f"AVERAGEIF('Module-Process FMEA'!$B$5:$B${end_row},A{idx},'Module-Process FMEA'!$R$5:$R${end_row})", cached=round(avg_r, 1))
         s2.set(idx, 6, "", style="pct_bold", formula=f"(D{idx}-E{idx})/D{idx}", cached=round(red, 4))
 
     s2.row_heights[12] = 24
     s2.set(12, 1, "OVERALL SYSTEM", style="section")
-    s2.set(12, 2, "", style="num_bold", formula="SUM(B5:B10)", cached=14)
+    s2.set(12, 2, "", style="num_bold", formula="SUM(B5:B10)", cached=n_fmea)
     s2.set(12, 3, "", style="num_bold", formula="SUM(C5:C10)", cached=sum(x[7] * x[8] * x[9] for x in fmea_items))
-    s2.set(12, 4, "", style="num_bold", formula="AVERAGE('Module-Process FMEA'!K5:K18)", cached=round(avg_irpn, 1))
-    s2.set(12, 5, "", style="num_bold", formula="AVERAGE('Module-Process FMEA'!R5:R18)", cached=round(avg_rrpn, 1))
+    s2.set(12, 4, "", style="num_bold", formula=f"AVERAGE('Module-Process FMEA'!K5:K{end_row})", cached=round(avg_irpn, 1))
+    s2.set(12, 5, "", style="num_bold", formula=f"AVERAGE('Module-Process FMEA'!R5:R{end_row})", cached=round(avg_rrpn, 1))
     s2.set(12, 6, "", style="pct_bold", formula="(D12-E12)/D12", cached=round((avg_irpn - avg_rrpn) / avg_irpn, 4))
 
     wb.add_sheet(s1)
@@ -456,9 +555,9 @@ def build_hoq_workbook(out_path: Path):
         "Backend RBAC Guards",
         "Safe Capacity Guard",
         "Poka-Yoke Validators",
-        "Automated Unittest (65)",
+        "Automated Unittest (71)",
         "Q09 Defect Tracker",
-        "Dark/Light Desktop+Web UI",
+        "Responsive Website + Home",
         "WSGI & Cloud Deployment",
     ]
 
@@ -624,11 +723,11 @@ def build_hoq_workbook(out_path: Path):
         "PBKDF2 + HttpOnly",
         "SQLite PRAGMA ON",
         "Backend 403 guards",
-        "Soft-retire history",
-        "Regex + Decimal check",
-        "65 / 65 passing",
+        "Soft-retire + Multi-floor",
+        "RTO/BH + Decimal check",
+        "71 / 71 passing",
         "BUG-001..008 tracked",
-        "Light/Dark Desktop+Web",
+        "Home + Light/Dark Web",
         "WSGI + Render/Docker",
     ]
 
@@ -665,9 +764,9 @@ def build_hoq_workbook(out_path: Path):
         ("Relationship Scale", "3 (Moderate)", "Supporting or indirect impact on customer requirement", "Used for secondary contributors such as validators supporting receipt generation."),
         ("Relationship Scale", "1 (Weak)", "Minor supportive relationship", "Used for ancillary coupling across UI and backend services."),
         ("Relationship Scale", "0 (None)", "No direct dependency", "Maintains decoupled layered architecture."),
-        ("Roof Correlation", "++ (Strong +)", "Strong positive engineering synergy", "Example: Decimal Billing + Automated 65-Test Suite; Dark/Light UI + Pure-Python WSGI Web."),
+        ("Roof Correlation", "++ (Strong +)", "Strong positive engineering synergy", "Example: Decimal Billing + Automated 71-Test Suite; Responsive Web + Pure-Python WSGI Web."),
         ("Roof Correlation", "+ (Positive)", "Helpful complementary engineering design", "Example: PBKDF2 + WSGI Cloud Deployment; Validators + SQLite CHECK Constraints."),
-        ("Top Priority HOWs", "Rank #1: Test Suite", "Highest Technical Importance Score across all WHATs", "Automated regression suite (65/65 passing) reinforces every reliability, security, and UI requirement."),
+        ("Top Priority HOWs", "Rank #1: Test Suite", "Highest Technical Importance Score across all WHATs", "Automated regression suite (71/71 passing) reinforces every reliability, security, and UI requirement."),
         ("Top Priority HOWs", "Rank #2: SQLite FK+WAL", "Second-highest QFD score", "Guarantees zero orphaned records, safe capacity shrinking, and lock-free concurrency."),
         ("Benchmark Result", "5.0 vs 1.7 / 2.1", "ParkSmart (5.0) vs Paper Register (1.7) & Legacy App (2.1)", "Outperforms alternatives across dynamic capacity, cloud web access, and defect prevention (Q09)."),
     ]

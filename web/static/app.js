@@ -236,9 +236,41 @@
     Other: "🚐",
   };
 
+  const OFFLINE_PREVIEW_META = {
+    app_name: "ParkSmart",
+    subtitle: "Smart Parking Management System",
+    version: "1.0.0",
+    quality_goal: "Q09 — Reduce Bugs",
+    currency_symbol: "₹",
+    vehicle_types: ["Car", "Bike", "Scooter", "Other"],
+    vehicle_rates: { Car: 30, Bike: 15, Scooter: 15, Other: 45 },
+    billing_rules: { grace_period_minutes: 15, minimum_charge: 20 },
+    public_summary: {
+      active_floors: 2,
+      total_slots: 20,
+      available_slots: 14,
+      occupied_slots: 6,
+      grace_period_minutes: 15,
+      minimum_charge: 20,
+      floors: [
+        { floor_code: "GF", floor_name: "Ground Floor", floor_number: 0, total_slots: 10, available_slots: 6, occupied_slots: 4 },
+        { floor_code: "F1", floor_name: "Floor 1", floor_number: 1, total_slots: 10, available_slots: 8, occupied_slots: 2 },
+      ],
+    },
+    theme: "dark",
+    is_first_run: false,
+    user: null,
+    is_offline_preview: true,
+  };
+
   async function bootstrap() {
+    const offlineBanner = document.getElementById("offline-server-banner");
     try {
+      if (window.location.protocol === "file:") {
+        throw new Error("Opened directly via file:// without Python web server.");
+      }
       const data = await apiRequest("/api/bootstrap");
+      if (offlineBanner) offlineBanner.classList.add("hidden");
       state.meta = data;
       state.user = data.user;
       const savedLocalTheme = localStorage.getItem("parksmart_theme");
@@ -257,7 +289,13 @@
         renderHomeScreen(false);
       }
     } catch (err) {
-      showToast(`Startup error: ${err.message}`, "error");
+      // Never leave a blank page if opened directly from file:// or while server is offline
+      state.meta = OFFLINE_PREVIEW_META;
+      state.user = null;
+      applyTheme(localStorage.getItem("parksmart_theme") || "dark");
+      populateHomeScreen(OFFLINE_PREVIEW_META);
+      renderHomeScreen(false);
+      if (offlineBanner) offlineBanner.classList.remove("hidden");
     }
   }
 
@@ -266,10 +304,28 @@
     const rates = data?.vehicle_rates || {};
     const rules = data?.billing_rules || {};
 
-    document.getElementById("home-avail-count").textContent = summary.available_slots ?? 0;
-    document.getElementById("home-total-count").textContent = summary.total_slots ?? 0;
+    const totalSlots = Number(summary.total_slots ?? 0);
+    const availSlots = Number(summary.available_slots ?? 0);
+    const occSlots = Number(summary.occupied_slots ?? 0);
+    const otherSlots = Math.max(0, totalSlots - availSlots - occSlots);
+
+    document.getElementById("home-avail-count").textContent = availSlots;
+    document.getElementById("home-total-count").textContent = totalSlots;
     document.getElementById("home-floors-count").textContent = summary.active_floors ?? 0;
-    document.getElementById("home-occ-count").textContent = summary.occupied_slots ?? 0;
+    document.getElementById("home-occ-count").textContent = occSlots;
+
+    const donutEl = document.getElementById("home-occupancy-donut");
+    if (donutEl) {
+      donutEl.innerHTML = buildDonutSvg(
+        [
+          { label: "Available", value: availSlots, color: "#10b981" },
+          { label: "Occupied", value: occSlots, color: "#ef4444" },
+          ...(otherSlots > 0 ? [{ label: "Other", value: otherSlots, color: "#f59e0b" }] : []),
+        ],
+        totalSlots,
+        "TOTAL"
+      );
+    }
 
     const graceMins = rules.grace_period_minutes ?? summary.grace_period_minutes ?? 15;
     const minCharge = rules.minimum_charge ?? summary.minimum_charge ?? 20;
@@ -361,6 +417,10 @@
   }
 
   function openSignInFromHome(portalHint = null) {
+    if (state.meta?.is_offline_preview) {
+      showToast("Start the Python server first: python main.py --open (http://127.0.0.1:8000)", "warning");
+      return;
+    }
     if (state.user) {
       renderAppShell();
       return;

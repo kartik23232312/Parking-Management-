@@ -237,9 +237,15 @@ class ParkSmartWebApp:
         if not str(target).startswith(str(STATIC_DIR.resolve())) or not target.is_file():
             return _json_response(404, {"error": "Static asset not found"})
 
-        mime, _ = mimetypes.guess_type(str(target))
-        if rel.endswith(".svg"):
-            mime = "image/svg+xml"
+        static_mime_map = {
+            ".html": "text/html",
+            ".css": "text/css",
+            ".js": "application/javascript",
+            ".svg": "image/svg+xml",
+        }
+        mime = static_mime_map.get(target.suffix.lower())
+        if not mime:
+            mime, _ = mimetypes.guess_type(str(target))
         content_type = mime or "application/octet-stream"
         if content_type.startswith("text/") or content_type in ("application/javascript", "image/svg+xml"):
             content_type = f"{content_type}; charset=utf-8"
@@ -248,7 +254,7 @@ class ParkSmartWebApp:
         headers = [
             ("Content-Type", content_type),
             ("Content-Length", str(len(data))),
-            ("Cache-Control", "no-cache" if rel == "index.html" else "public, max-age=300"),
+            ("Cache-Control", "no-cache"),
         ]
         return 200, headers, b"" if method == "HEAD" else data
 

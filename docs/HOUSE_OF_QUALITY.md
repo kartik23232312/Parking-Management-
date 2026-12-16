@@ -25,9 +25,9 @@ The **House of Quality (Quality Function Deployment)** translates the **Voice of
 
 | Code | Engineering Characteristic | Absolute Technical Score | Relative Weight % | Priority Rank | Target Specification | Achieved Value |
 |---|---|:---:|:---:|:---:|---|---|
-| **H07** | Automated Unittest Suite (65 Tests) | **324** | 21.4% | **#1** | 100% pass rate | **65 / 65 passing (100%)** |
+| **H07** | Automated Unittest Suite (71 Tests) | **324** | 21.4% | **#1** | 100% pass rate | **71 / 71 passing (100%)** |
 | **H03** | SQLite FK, CHECK & WAL | **226** | 14.9% | **#2** | 100% FK + WAL | **PRAGMA foreign_keys=ON & WAL** |
-| **H09** | Dark/Light Desktop + Web UI | **174** | 11.5% | **#3** | 0 clipped/low-contrast UI | **Desktop CTk + Responsive Web UI** |
+| **H09** | Responsive Website + Home Screen | **174** | 11.5% | **#3** | 0 clipped/low-contrast UI | **Home + Light/Dark Web UI** |
 | **H06** | Poka-Yoke Input Validators | **168** | 11.1% | **#4** | 100% boundary checks | **Regex + Decimal validators** |
 | **H08** | TQM Q09 Defect Tracker | **128** | 8.5% | **#5 (tied)** | Full lifecycle audit | **SQLite bug register + CSV export** |
 | **H10** | Pure-Python WSGI & Cloud Config | **128** | 8.5% | **#5 (tied)** | Cloud + Local ready | **WSGI + Render/Railway/Docker** |
@@ -60,12 +60,12 @@ The **House of Quality (Quality Function Deployment)** translates the **Voice of
 
 ```mermaid
 flowchart LR
-    H01["H01: Decimal Engine"] -->|"++"| H07["H07: 65 Automated Tests"]
+    H01["H01: Decimal Engine"] -->|"++"| H07["H07: 71 Automated Tests"]
     H03["H03: SQLite FK + WAL"] -->|"++"| H05["H05: Safe Capacity Guard"]
     H03 -->|"++"| H07
     H06["H06: Poka-Yoke Validators"] -->|"++"| H07
     H02["H02: PBKDF2 + Cookie Auth"] -->|"++"| H04["H04: Backend RBAC"]
-    H09["H09: Desktop + Web UI"] -->|"++"| H10["H10: Pure-Python WSGI Cloud"]
+    H09["H09: Responsive Website + Home"] -->|"++"| H10["H10: Pure-Python WSGI Cloud"]
     H07 -->|"++"| H08["H08: Q09 Bug Tracker"]
 ```
 

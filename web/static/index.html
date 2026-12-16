@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ParkSmart — Smart Parking Management System [TQM Q09]</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -37,6 +37,9 @@
     </header>
 
     <main id="home-top" class="home-main">
+      <div id="offline-server-banner" class="offline-banner hidden">
+        <strong>Offline File Preview Mode:</strong> Start the web server with <code>python main.py --open</code> and open <code>http://127.0.0.1:8000</code> to enable Sign In &amp; live SQLite updates.
+      </div>
       <!-- HERO SECTION -->
       <section class="home-hero">
         <div class="home-container home-hero-grid">
@@ -67,23 +70,83 @@
               <span class="db-status-pill"><span class="dot-green"></span>Online</span>
             </div>
 
-            <div class="hero-status-metrics">
-              <div class="hero-metric-box hero-metric-green">
-                <div class="hero-metric-num" id="home-avail-count">—</div>
-                <div class="hero-metric-lbl">Available Slots</div>
+            <!-- Vector Multi-Floor Smart Parking Graphic -->
+            <div class="hero-visual-banner" aria-hidden="true">
+              <svg viewBox="0 0 420 132" class="hero-garage-svg" role="img" aria-label="Multi-Floor Smart Parking Graphic">
+                <defs>
+                  <linearGradient id="pkRoof" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#3b82f6" />
+                    <stop offset="100%" stop-color="#1d4ed8" />
+                  </linearGradient>
+                  <linearGradient id="pkDeck" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#1e293b" />
+                    <stop offset="100%" stop-color="#0f172a" />
+                  </linearGradient>
+                </defs>
+                <rect x="8" y="8" width="404" height="116" rx="14" fill="url(#pkDeck)" stroke="#334155" stroke-width="1.5" />
+                <!-- P Sign Beacon -->
+                <rect x="24" y="20" width="46" height="46" rx="11" fill="url(#pkRoof)" />
+                <text x="47" y="51" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="800" font-family="Segoe UI, sans-serif">P</text>
+                <!-- Floor 1 Deck -->
+                <rect x="86" y="22" width="308" height="36" rx="8" fill="#172554" stroke="#2563eb" stroke-opacity="0.5" />
+                <text x="98" y="44" fill="#93c5fd" font-size="11" font-weight="700" font-family="Segoe UI, sans-serif">FLOOR 1</text>
+                <rect x="158" y="29" width="38" height="22" rx="5" fill="#065f46" stroke="#10b981" />
+                <circle cx="177" cy="40" r="4" fill="#34d399" />
+                <rect x="206" y="29" width="38" height="22" rx="5" fill="#7f1d1d" stroke="#ef4444" />
+                <rect x="215" y="34" width="20" height="12" rx="3" fill="#fca5a5" />
+                <rect x="254" y="29" width="38" height="22" rx="5" fill="#065f46" stroke="#10b981" />
+                <circle cx="273" cy="40" r="4" fill="#34d399" />
+                <rect x="302" y="29" width="38" height="22" rx="5" fill="#065f46" stroke="#10b981" />
+                <circle cx="321" cy="40" r="4" fill="#34d399" />
+                <rect x="350" y="29" width="34" height="22" rx="5" fill="#7f1d1d" stroke="#ef4444" />
+                <!-- Ground Floor Deck -->
+                <rect x="86" y="68" width="308" height="38" rx="8" fill="#0f172a" stroke="#475569" stroke-opacity="0.7" />
+                <text x="98" y="91" fill="#cbd5e1" font-size="11" font-weight="700" font-family="Segoe UI, sans-serif">GROUND</text>
+                <!-- Animated-style Smart Car entering bay -->
+                <g transform="translate(160, 75)">
+                  <rect x="0" y="6" width="46" height="16" rx="5" fill="#3b82f6" />
+                  <path d="M9 6 L16 0 L32 0 L38 6 Z" fill="#60a5fa" />
+                  <circle cx="11" cy="22" r="4.5" fill="#e2e8f0" />
+                  <circle cx="35" cy="22" r="4.5" fill="#e2e8f0" />
+                </g>
+                <!-- Barrier Gate -->
+                <rect x="220" y="84" width="6" height="18" rx="2" fill="#94a3b8" />
+                <line x1="223" y1="85" x2="262" y2="73" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round" />
+                <!-- Open & Occupied Slots -->
+                <rect x="278" y="75" width="32" height="22" rx="5" fill="#065f46" stroke="#10b981" />
+                <circle cx="294" cy="86" r="4" fill="#34d399" />
+                <rect x="318" y="75" width="32" height="22" rx="5" fill="#7f1d1d" stroke="#ef4444" />
+                <rect x="325" y="80" width="18" height="12" rx="3" fill="#fca5a5" />
+                <rect x="358" y="75" width="28" height="22" rx="5" fill="#065f46" stroke="#10b981" />
+                <circle cx="372" cy="86" r="4" fill="#34d399" />
+                <!-- Legend strip -->
+                <circle cx="30" cy="84" r="4" fill="#10b981" />
+                <text x="39" y="88" fill="#a7f3d0" font-size="10" font-family="Segoe UI, sans-serif">Open</text>
+                <circle cx="30" cy="102" r="4" fill="#ef4444" />
+                <text x="39" y="106" fill="#fecaca" font-size="10" font-family="Segoe UI, sans-serif">Parked</text>
+              </svg>
+            </div>
+
+            <div class="hero-status-split">
+              <div class="hero-status-metrics">
+                <div class="hero-metric-box hero-metric-green">
+                  <div class="hero-metric-num" id="home-avail-count">—</div>
+                  <div class="hero-metric-lbl">Available Slots</div>
+                </div>
+                <div class="hero-metric-box">
+                  <div class="hero-metric-num" id="home-total-count">—</div>
+                  <div class="hero-metric-lbl">Total Capacity</div>
+                </div>
+                <div class="hero-metric-box">
+                  <div class="hero-metric-num" id="home-floors-count">—</div>
+                  <div class="hero-metric-lbl">Active Floors</div>
+                </div>
+                <div class="hero-metric-box hero-metric-red">
+                  <div class="hero-metric-num" id="home-occ-count">—</div>
+                  <div class="hero-metric-lbl">Currently Parked</div>
+                </div>
               </div>
-              <div class="hero-metric-box">
-                <div class="hero-metric-num" id="home-total-count">—</div>
-                <div class="hero-metric-lbl">Total Capacity</div>
-              </div>
-              <div class="hero-metric-box">
-                <div class="hero-metric-num" id="home-floors-count">—</div>
-                <div class="hero-metric-lbl">Active Floors</div>
-              </div>
-              <div class="hero-metric-box hero-metric-red">
-                <div class="hero-metric-num" id="home-occ-count">—</div>
-                <div class="hero-metric-lbl">Currently Parked</div>
-              </div>
+              <div id="home-occupancy-donut" class="hero-donut-box"></div>
             </div>
 
             <div class="hero-grace-note" id="home-grace-note">
@@ -356,6 +419,6 @@
     </div>
   </div>
 
-  <script src="/app.js"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
