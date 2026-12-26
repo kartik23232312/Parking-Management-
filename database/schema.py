@@ -166,14 +166,15 @@ CREATE INDEX IF NOT EXISTS idx_bugs_status ON bug_reports(status);
 def initialize_database(conn: sqlite3.Connection):
     """
     Executes schema creation and initial data seeding if not already present.
-    Executes within an existing connection.
+    Thread-safe and multi-worker safe (handles concurrent Gunicorn worker boots).
     """
     cursor = conn.cursor()
     try:
-        # Create tables and indexes
+        # Create tables and indexes idempotently
         cursor.executescript(SCHEMA_SQL)
-        
-        # Check current schema version
+
+        # Acquire write lock before checking version so concurrent workers don't race
+        conn.execute("BEGIN IMMEDIATE;")
         cursor.execute("SELECT MAX(version) FROM schema_version;")
         row = cursor.fetchone()
         version = row[0] if row and row[0] is not None else 0
@@ -181,11 +182,13 @@ def initialize_database(conn: sqlite3.Connection):
         if version < CURRENT_SCHEMA_VERSION:
             _seed_initial_data(cursor)
             cursor.execute(
-                "INSERT INTO schema_version (version, applied_at) VALUES (?, ?);",
+                "INSERT OR IGNORE INTO schema_version (version, applied_at) VALUES (?, ?);",
                 (CURRENT_SCHEMA_VERSION, now_iso())
             )
             conn.commit()
             log_info("database.schema", "initialize_database", f"Schema initialized to v{CURRENT_SCHEMA_VERSION}")
+        else:
+            conn.rollback()
     except Exception as e:
         conn.rollback()
         log_error("database.schema", "initialize_database", "Database initialization failed.", e)
@@ -252,7 +255,7 @@ def _seed_initial_data(cursor: sqlite3.Cursor):
             slots_data.append((slot_id, i, floor_id, DEFAULT_SLOT_CATEGORY, DEFAULT_HOURLY_RATE, "Available", 1, now))
 
         cursor.executemany(
-            """INSERT INTO parking_slots 
+            """INSERT OR IGNORE INTO parking_slots 
                (slot_id, slot_number, floor_id, category, base_hourly_rate, status, is_enabled, updated_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?);""",
             slots_data
