@@ -1,1 +1,1 @@
-web: gunicorn wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4
+web: gunicorn --preload wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4

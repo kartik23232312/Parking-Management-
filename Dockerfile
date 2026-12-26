@@ -13,4 +13,4 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "gunicorn wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 2 --threads 4"]
+CMD ["sh", "-c", "gunicorn --preload wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 2 --threads 4"]
