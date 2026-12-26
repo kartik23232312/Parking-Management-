@@ -190,7 +190,7 @@ MIGRATIONS = {
 
 
 def apply_migrations(conn: sqlite3.Connection):
-    """Applies any pending database schema migrations in chronological order."""
+    """Applies any pending database schema migrations in chronological order safely."""
     cursor = conn.cursor()
     cursor.execute("SELECT MAX(version) FROM schema_version;")
     row = cursor.fetchone()
@@ -199,10 +199,18 @@ def apply_migrations(conn: sqlite3.Connection):
     pending = sorted([v for v in MIGRATIONS.keys() if v > current_version])
     for version in pending:
         try:
+            conn.execute("BEGIN IMMEDIATE;")
+            cursor.execute("SELECT MAX(version) FROM schema_version;")
+            live_row = cursor.fetchone()
+            live_version = live_row[0] if live_row and live_row[0] is not None else 0
+            if version <= live_version:
+                conn.rollback()
+                continue
+
             log_info("database.migrations", "apply_migrations", f"Applying migration v{version}...")
             MIGRATIONS[version](cursor)
             cursor.execute(
-                "INSERT INTO schema_version (version, applied_at) VALUES (?, ?);",
+                "INSERT OR IGNORE INTO schema_version (version, applied_at) VALUES (?, ?);",
                 (version, now_iso())
             )
             conn.commit()
