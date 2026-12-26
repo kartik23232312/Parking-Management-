@@ -309,6 +309,37 @@ class TestWebApp(unittest.TestCase):
         st_revoked, _, _ = self._call("GET", "/api/dashboard", cookie=att_cookie)
         self.assertEqual(st_revoked, 403)
 
+    def test_concurrent_worker_boot_initialization(self):
+        import threading
+
+        fd, race_db = tempfile.mkstemp(suffix=".db")
+        os.close(fd)
+        errors = []
+        barrier = threading.Barrier(4)
+
+        def worker():
+            try:
+                barrier.wait(timeout=5)
+                create_app(db_path=race_db)
+            except Exception as exc:
+                errors.append(exc)
+
+        try:
+            threads = [threading.Thread(target=worker) for _ in range(4)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(timeout=15)
+            self.assertEqual(errors, [], f"Concurrent boot failed: {errors}")
+        finally:
+            for suffix in ("", "-wal", "-shm"):
+                p = race_db + suffix
+                if os.path.exists(p):
+                    try:
+                        os.remove(p)
+                    except OSError:
+                        pass
+
 
 if __name__ == "__main__":
     unittest.main()
