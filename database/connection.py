@@ -7,6 +7,7 @@ automatic rollback on error, and thread safety.
 
 import sqlite3
 import contextlib
+import time
 from typing import Generator
 from config.settings import DATABASE_PATH, DATABASE_TIMEOUT
 from utils.exceptions import DatabaseError
@@ -26,15 +27,26 @@ def get_connection(db_path: str = None) -> sqlite3.Connection:
             detect_types=sqlite3.PARSE_DECLTYPES | sqlite3.PARSE_COLNAMES
         )
         conn.row_factory = sqlite3.Row
-        
+        conn.execute(f"PRAGMA busy_timeout = {int(DATABASE_TIMEOUT * 1000)};")
+
         # Enforce foreign key constraints
         conn.execute("PRAGMA foreign_keys = ON;")
-        
+
         # Enable Write-Ahead Logging for better concurrency (only on file databases)
         if path != ":memory:":
-            conn.execute("PRAGMA journal_mode = WAL;")
+            for attempt in range(6):
+                try:
+                    mode_row = conn.execute("PRAGMA journal_mode;").fetchone()
+                    if not mode_row or str(mode_row[0]).lower() != "wal":
+                        conn.execute("PRAGMA journal_mode = WAL;")
+                    break
+                except sqlite3.OperationalError as lock_err:
+                    if "locked" in str(lock_err).lower() and attempt < 5:
+                        time.sleep(0.05 * (attempt + 1))
+                        continue
+                    raise
             conn.execute("PRAGMA synchronous = NORMAL;")
-            
+
         return conn
     except sqlite3.Error as e:
         log_error("database.connection", "get_connection", f"Failed to connect to database at {path}", e)
